@@ -23,6 +23,7 @@
 #include "2s2h/BenGui/CosmeticEditor.h"
 #include "2s2h_assets.h"
 #include "2s2h/GameInteractor/GameInteractor.h"
+#include "2s2h/Enhancements/Controls/ModernControls.h"
 #include <libultraship/bridge/gfxbridge.h>
 #include <libultraship/bridge/consolevariablebridge.h>
 
@@ -9334,12 +9335,26 @@ void Interface_Draw(PlayState* play) {
 
         Gfx_SetupDL39_Overlay(play->state.gfxCtx);
 
+        // #region 2S2H [Modern Controls] Only C-Left (the ready item) is shown
+        s16 modernSavedCDownAlpha = interfaceCtx->cDownAlpha;
+        s16 modernSavedCRightAlpha = interfaceCtx->cRightAlpha;
+        if (ModernControls_IsOn()) {
+            interfaceCtx->cDownAlpha = 0;
+            interfaceCtx->cRightAlpha = 0;
+        }
+        // #endregion
+
         Interface_DrawItemButtons(play);
 
         if (player->transformation == GET_PLAYER_FORM) {
             Interface_DrawBButtonIcons(play);
         }
         Interface_DrawCButtonIcons(play);
+
+        // #region 2S2H [Modern Controls]
+        interfaceCtx->cDownAlpha = modernSavedCDownAlpha;
+        interfaceCtx->cRightAlpha = modernSavedCRightAlpha;
+        // #endregion
 
         // #region 2S2H [Dpad]
         if (CVarGetInteger("gEnhancements.Dpad.DpadEquips", 0)) {
@@ -9348,6 +9363,12 @@ void Interface_Draw(PlayState* play) {
         // #endregion
 
         Interface_DrawAButton(play);
+
+        // #region 2S2H [Modern Controls] The open item or mask row
+        if (ModernControls_IsOn()) {
+            ModernControlsHud_Draw(play);
+        }
+        // #endregion
 
         Interface_DrawPauseMenuEquippingIcons(play);
 
