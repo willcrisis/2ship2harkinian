@@ -83,6 +83,22 @@ static void translate_bits() {
            (kBtnA | kBtnZ | kBtnR | kBtnDLeft | kBtnDDown));
 }
 
+static void hold_repeats_steps() {
+    RepeatStepper r;
+    assert(r.Update(1) == 1); // the press steps at once
+    for (int i = 1; i < kRepeatDelayFrames; i++) {
+        assert(r.Update(1) == 0); // then waits
+    }
+    assert(r.Update(1) == 1); // then repeats
+    for (int i = 1; i < kRepeatEveryFrames; i++) {
+        assert(r.Update(1) == 0);
+    }
+    assert(r.Update(1) == 1);
+    assert(r.Update(-1) == -1); // a turn the other way steps at once
+    assert(r.Update(0) == 0);
+    assert(r.Update(-1) == -1); // so does a new press
+}
+
 static void cancel_filter() {
     CancelContext c{};
     assert(!PassCancel(c));
@@ -97,6 +113,7 @@ int main() {
     step_no_wrap();
     hold_tap_and_open();
     translate_bits();
+    hold_repeats_steps();
     cancel_filter();
     std::puts("ModernControlsLogic: all passed");
     return 0;

@@ -1,4 +1,5 @@
 #include "global.h"
+#include "2s2h/Enhancements/Controls/ModernControls.h"
 #include "z64voice.h"
 
 #include "GameInteractor/GameInteractor.h"
@@ -2623,6 +2624,12 @@ void AudioOcarina_PlayControllerInput(u8 isOcarinaSfxSuppressedWhenCancelled) {
                                                      GameInteractor_Dpad(GI_DPAD_OCARINA, BTN_DPAD))) &
                           (sOcarinaInputButtonPrev & (BTN_A | BTN_CRIGHT | BTN_CLEFT | BTN_CDOWN | BTN_CUP |
                                                       GameInteractor_Dpad(GI_DPAD_OCARINA, BTN_DPAD)));
+        // #region 2S2H [Modern Controls] A note plays on the first read of its press, not after a second read
+        if (ModernControls_IsOn()) {
+            ocarinaBtnsHeld = sOcarinaInputButtonCur & (BTN_A | BTN_CRIGHT | BTN_CLEFT | BTN_CDOWN | BTN_CUP |
+                                                        GameInteractor_Dpad(GI_DPAD_OCARINA, BTN_DPAD));
+        }
+        // #endregion
 
         if (!(sOcarinaInputButtonPress & ocarinaBtnsHeld) && (sOcarinaInputButtonCur != 0)) {
             sOcarinaInputButtonPress = sOcarinaInputButtonCur;

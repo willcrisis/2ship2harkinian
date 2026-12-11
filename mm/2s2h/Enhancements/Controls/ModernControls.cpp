@@ -13,6 +13,7 @@ extern "C" {
 #include "functions.h"
 #include "macros.h"
 #include "variables.h"
+#include "overlays/kaleido_scope/ovl_kaleido_scope/z_kaleido_scope.h"
 void Player_UseItem(PlayState* play, Player* player, ItemId item);
 s32 Player_UpperAction_7(Player* thisx, PlayState* play);
 s32 Player_UpperAction_8(Player* thisx, PlayState* play);
@@ -197,7 +198,7 @@ static bool sRowIsMasks = false;
 static bool sFrozeGame = false;
 static bool sPrevFrameAdv = false;
 static HoldTracker sMaskButton;
-static bool sStickWasPushed = false;
+static RepeatStepper sRowStepper;
 
 // Free play, with the HUD's item buttons not all switched off. Not C-Left's own status: the game greys it whenever the
 // current form can't use the ready item, which is exactly when the row is needed.
@@ -256,6 +257,7 @@ static void OpenRow(bool masks) {
     sRowIsMasks = masks;
     sRowOpen = true;
     sInjectDpadUp = false;
+    sRowStepper = RepeatStepper{};
     sPrevFrameAdv = gPlayState->frameAdvCtx.enabled;
     gPlayState->frameAdvCtx.enabled = true; // Play_Update skips the world; drawing goes on
     sFrozeGame = true;
@@ -277,20 +279,10 @@ static void PickRow() {
 }
 
 static void StepRow(const Input* in) {
-    int delta = 0;
-    if (in->press.button & BTN_DLEFT) {
-        delta = -1;
-    } else if (in->press.button & BTN_DRIGHT) {
-        delta = 1;
-    }
-    // Either stick, edge-triggered past half deflection.
+    // The D-pad or either stick past half deflection; held, it scrolls on as menus do.
     s8 stickX = (in->cur.right_stick_x <= -40 || in->cur.right_stick_x >= 40) ? in->cur.right_stick_x : in->cur.stick_x;
-    bool pushed = stickX <= -40 || stickX >= 40;
-    if (delta == 0 && pushed && !sStickWasPushed) {
-        delta = stickX < 0 ? -1 : 1;
-    }
-    sStickWasPushed = pushed;
-    int next = StepIndex(sRowIndex, delta, (int)sRow.size());
+    int dir = (in->cur.button & BTN_DLEFT) ? -1 : (in->cur.button & BTN_DRIGHT) ? 1 : stickX <= -40 ? -1 : stickX >= 40 ? 1 : 0;
+    int next = StepIndex(sRowIndex, sRowStepper.Update(dir), (int)sRow.size());
     if (next != sRowIndex) {
         sRowIndex = next;
         Audio_PlaySfx(NA_SE_SY_CURSOR);
@@ -381,6 +373,28 @@ void RegisterModernControls() {
         CloseRow(); // the option turned off with a row open must not leave the game frozen
     }
     COND_HOOK(OnPassPlayerInputs, CVAR, OnPassPlayerInputs);
+    // Cancel puts away in human form, so A no longer offers "Put Away" there.
+    COND_VB_SHOULD(VB_SHOULD_PUTAWAY, CVAR, {
+        if (GET_PLAYER(gPlayState)->transformation == PLAYER_FORM_HUMAN) {
+            *should = false;
+        }
+    });
+    // Pause menu, Item page: nothing goes to the D-pad (its slots are fixed or Tatl's), and the ocarina and the Lens
+    // of Truth, which have their own D-pad buttons, never become the ready item. Masks may still go to the D-pad.
+    COND_VB_SHOULD(VB_KALEIDO_EQUIP_ITEM_TO_BUTTON, CVAR, {
+        va_arg(args, int); // cursorSlot
+        u16 cursorItem = va_arg(args, int);
+        PauseContext* pauseCtx = &gPlayState->pauseCtx;
+        if (pauseCtx->pageIndex != PAUSE_ITEM) {
+            return;
+        }
+        bool toDpad = pauseCtx->equipTargetCBtn >= PAUSE_EQUIP_D_RIGHT && pauseCtx->equipTargetCBtn <= PAUSE_EQUIP_D_UP;
+        bool fixedItem = cursorItem == ITEM_OCARINA_OF_TIME || cursorItem == ITEM_LENS_OF_TRUTH;
+        if (toDpad || fixedItem) {
+            Audio_PlaySfx(NA_SE_SY_ERROR);
+            *should = false;
+        }
+    });
     COND_HOOK(OnGameStateMainStart, CVAR, OnGameStateMainStart);
     COND_HOOK(OnPlayDestroy, CVAR, []() { CloseRow(); });
     COND_HOOK(OnSceneInit, CVAR, [](s8, s8) { CloseRow(); });

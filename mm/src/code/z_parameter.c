@@ -5996,8 +5996,35 @@ void Interface_DrawItemButtons(PlayState* play) {
         }
     }
 
-    if (interfaceCtx->tatlCalling && !IS_PAUSED(&play->pauseCtx) && (play->csCtx.state == CS_STATE_IDLE) &&
-        (sPictoState == PICTO_BOX_STATE_OFF)) {
+    // #region 2S2H [Modern Controls] Tatl's label sits on D-pad Right: always there, faint; when she calls, it blinks
+    // at full strength, as the C-Up label did
+    if (ModernControls_IsOn() && !IS_PAUSED(&play->pauseCtx) && (play->csCtx.state == CS_STATE_IDLE) &&
+        (sPictoState == PICTO_BOX_STATE_OFF) && (msgCtx->msgMode == MSGMODE_NONE) &&
+        (gSaveContext.hudVisibility != HUD_VISIBILITY_NONE) && (gSaveContext.hudVisibility != HUD_VISIBILITY_NONE_ALT)) {
+        s16 dRightAlpha = interfaceCtx->shipInterface.dpad.dRightAlpha;
+        if (!interfaceCtx->tatlCalling || (sCUpInvisible == 0)) {
+            gDPPipeSync(OVERLAY_DISP++);
+            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255,
+                            interfaceCtx->tatlCalling ? dRightAlpha : (dRightAlpha * 110) / 255);
+            gDPSetEnvColor(OVERLAY_DISP++, 0, 0, 0, 0);
+            gDPSetCombineLERP(OVERLAY_DISP++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0,
+                              PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0);
+            gDPLoadTextureBlock_4b(OVERLAY_DISP++, sCUpLabelTextures[gSaveContext.options.language], G_IM_FMT_IA, 32,
+                                   12, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK,
+                                   G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+            // Centred on the D-pad Right icon (sDpadItemIconLeft/Top for D_RIGHT, 16x16)
+            gSPTextureRectangle(OVERLAY_DISP++, (295 + 8 - 16) << 2, (63 + 8 - 6) << 2, (295 + 8 + 16) << 2,
+                                (63 + 8 + 6) << 2, G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10);
+        }
+        if (interfaceCtx->tatlCalling && (--sCUpTimer == 0)) {
+            sCUpInvisible ^= 1;
+            sCUpTimer = 10;
+        }
+    }
+    // #endregion
+
+    if (!ModernControls_IsOn() && interfaceCtx->tatlCalling && !IS_PAUSED(&play->pauseCtx) &&
+        (play->csCtx.state == CS_STATE_IDLE) && (sPictoState == PICTO_BOX_STATE_OFF)) {
         if (sCUpInvisible == 0) {
             // C-Up Button Texture, Color & Label (Tatl Text)
             gDPPipeSync(OVERLAY_DISP++);

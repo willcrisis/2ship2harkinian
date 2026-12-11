@@ -54,6 +54,15 @@ struct HoldTracker {
     HoldEvent Update(bool held, int threshold);
 };
 
+// Holding a direction steps once at once, then after kRepeatDelayFrames every kRepeatEveryFrames, as menus scroll.
+constexpr int kRepeatDelayFrames = 10;
+constexpr int kRepeatEveryFrames = 3;
+struct RepeatStepper {
+    int dir = 0;
+    int frames = 0;
+    int Update(int newDir); // newDir: -1, 0 or 1; returns the step to take now
+};
+
 // Gameplay input as the game should see it: sword -> B, ready item -> C-Left, D-pad Right -> C-Up. Cancel's B,
 // D-pad Up (the tracker's) and the row/previous bits are dropped. C bits pass: the modern pad mapping sends none, and
 // the keyboard's must keep working.

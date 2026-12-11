@@ -49,6 +49,19 @@ HoldEvent HoldTracker::Update(bool held, int threshold) {
     return e;
 }
 
+int RepeatStepper::Update(int newDir) {
+    if (newDir != dir) {
+        dir = newDir;
+        frames = 0;
+        return newDir;
+    }
+    if (dir == 0) {
+        return 0;
+    }
+    frames++;
+    return (frames >= kRepeatDelayFrames && (frames - kRepeatDelayFrames) % kRepeatEveryFrames == 0) ? dir : 0;
+}
+
 uint32_t TranslateGameplayButtons(uint32_t b) {
     uint32_t out = b & ~(kBtnB | kBtnDUp | kBtnDRight | kBtnCustomReadyItem | kBtnCustomItemRow | kBtnCustomSword |
                          kBtnCustomPrevItem);
