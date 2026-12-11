@@ -6,6 +6,7 @@
 #include "2s2h/BenPort.h"
 #include "2s2h/GameInteractor/GameInteractor.h"
 #include "2s2h/ShipInit.hpp"
+#include "2s2h/BenGui/HudEditor.h"
 
 extern "C" {
 #include "z64.h"
@@ -50,6 +51,46 @@ static void EnsureDependencies() {
     if (changed) {
         Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
     }
+}
+
+// The HUD, once: 2Ship's Widescreen preset (the HUD on the screen's edges), with the D-pad and its items on the left.
+#define CVAR_HUD_SET "gModernControls.HudSet"
+static void ApplyHudDefaultsOnce() {
+    if (CVarGetInteger(CVAR_HUD_SET, 0)) {
+        return;
+    }
+    static const struct {
+        HudEditorElementID id;
+        HudEditorElementMode mode;
+    } sWidescreen[] = {
+        { HUD_EDITOR_ELEMENT_B, HUD_EDITOR_ELEMENT_MODE_MOVABLE_RIGHT },
+        { HUD_EDITOR_ELEMENT_C_LEFT, HUD_EDITOR_ELEMENT_MODE_MOVABLE_RIGHT },
+        { HUD_EDITOR_ELEMENT_C_DOWN, HUD_EDITOR_ELEMENT_MODE_MOVABLE_RIGHT },
+        { HUD_EDITOR_ELEMENT_C_RIGHT, HUD_EDITOR_ELEMENT_MODE_MOVABLE_RIGHT },
+        { HUD_EDITOR_ELEMENT_A, HUD_EDITOR_ELEMENT_MODE_MOVABLE_RIGHT },
+        { HUD_EDITOR_ELEMENT_C_UP, HUD_EDITOR_ELEMENT_MODE_MOVABLE_RIGHT },
+        { HUD_EDITOR_ELEMENT_D_PAD, HUD_EDITOR_ELEMENT_MODE_MOVABLE_LEFT },
+        { HUD_EDITOR_ELEMENT_MINIMAP, HUD_EDITOR_ELEMENT_MODE_MOVABLE_RIGHT },
+        { HUD_EDITOR_ELEMENT_START, HUD_EDITOR_ELEMENT_MODE_MOVABLE_RIGHT },
+        { HUD_EDITOR_ELEMENT_CARROT, HUD_EDITOR_ELEMENT_MODE_MOVABLE_43 },
+        { HUD_EDITOR_ELEMENT_CLOCK, HUD_EDITOR_ELEMENT_MODE_MOVABLE_43 },
+        { HUD_EDITOR_ELEMENT_HEARTS, HUD_EDITOR_ELEMENT_MODE_MOVABLE_LEFT },
+        { HUD_EDITOR_ELEMENT_MAGIC_METER, HUD_EDITOR_ELEMENT_MODE_MOVABLE_LEFT },
+        { HUD_EDITOR_ELEMENT_TIMERS, HUD_EDITOR_ELEMENT_MODE_MOVABLE_LEFT },
+        { HUD_EDITOR_ELEMENT_TIMERS_MOON_CRASH, HUD_EDITOR_ELEMENT_MODE_MOVABLE_43 },
+        { HUD_EDITOR_ELEMENT_MINIGAME_COUNTER, HUD_EDITOR_ELEMENT_MODE_MOVABLE_LEFT },
+        { HUD_EDITOR_ELEMENT_RUPEE_COUNTER, HUD_EDITOR_ELEMENT_MODE_MOVABLE_LEFT },
+        { HUD_EDITOR_ELEMENT_KEY_COUNTER, HUD_EDITOR_ELEMENT_MODE_MOVABLE_LEFT },
+        { HUD_EDITOR_ELEMENT_SKULLTULA_COUNTER, HUD_EDITOR_ELEMENT_MODE_MOVABLE_LEFT },
+    };
+    for (const auto& e : sWidescreen) {
+        CVarSetInteger(hudEditorElements[e.id].modeCvar, e.mode);
+    }
+    // Under the hearts and magic, a little in from the left edge (HUD units; movable in the HUD editor)
+    CVarSetInteger(hudEditorElements[HUD_EDITOR_ELEMENT_D_PAD].xCvar, 30);
+    CVarSetInteger(hudEditorElements[HUD_EDITOR_ELEMENT_D_PAD].yCvar, 62);
+    CVarSetInteger(CVAR_HUD_SET, 1);
+    Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
 }
 
 // The layout is written for the kind of controller connected (Switch or Xbox/PlayStation), and again whenever another
@@ -357,6 +398,7 @@ ModernRowView ModernControls_GetRowView() {
 
 void RegisterModernControls() {
     EnsureDependencies();
+    ApplyHudDefaultsOnce();
     COND_HOOK(OnPassPlayerInputs, true, OnPassPlayerInputs);
     // Cancel puts away in human form, so A no longer offers "Put Away" there.
     COND_VB_SHOULD(VB_SHOULD_PUTAWAY, true, {

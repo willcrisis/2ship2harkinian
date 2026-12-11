@@ -1,6 +1,7 @@
 #include "ModernControls.h"
 
 #include <SDL2/SDL.h>
+#include <libultraship/bridge/consolevariablebridge.h>
 #include <string>
 
 // Which button icons to show: those of the first connected gamepad's family. The icons are textures in 2ship.o2r
@@ -8,7 +9,19 @@
 
 using ModernControls::Glyph;
 
+// The player's choice under "Controller Type" (0 Auto, then Xbox, PlayStation, Switch), for a pad that reports
+// itself as another kind than its face buttons say.
+#define CVAR_CONTROLLER_TYPE "gModernControls.ControllerType"
+
+static int DetectedFamily(void);
+
 extern "C" int ModernControls_ConnectedFamily(void) {
+    int detected = DetectedFamily();
+    int chosen = CVarGetInteger(CVAR_CONTROLLER_TYPE, 0);
+    return (detected < 0 || chosen <= 0) ? detected : chosen - 1;
+}
+
+static int DetectedFamily(void) {
     for (int i = 0; i < SDL_NumJoysticks(); i++) {
         if (!SDL_IsGameController(i)) {
             continue;

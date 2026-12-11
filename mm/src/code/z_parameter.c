@@ -6012,9 +6012,16 @@ void Interface_DrawItemButtons(PlayState* play) {
             gDPLoadTextureBlock_4b(OVERLAY_DISP++, sCUpLabelTextures[gSaveContext.options.language], G_IM_FMT_IA, 32,
                                    12, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK,
                                    G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
-            // Centred on the D-pad Right icon (sDpadItemIconLeft/Top for D_RIGHT, 16x16)
-            gSPTextureRectangle(OVERLAY_DISP++, (295 + 8 - 16) << 2, (63 + 8 - 6) << 2, (295 + 8 + 16) << 2,
-                                (63 + 8 + 6) << 2, G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10);
+            // Centred on the D-pad Right icon (sDpadItemIconLeft/Top for D_RIGHT, 16x16), moved with the HUD editor's D-pad
+            s16 tatlLeft = 295 + 8 - 16, tatlTop = 63 + 8 - 6, tatlWidth = 32, tatlHeight = 12;
+            s16 tatlDsdx = 1 << 10, tatlDtdy = 1 << 10;
+            HudEditor_SetActiveElement(HUD_EDITOR_ELEMENT_D_PAD);
+            if (HudEditor_ShouldOverrideDraw()) {
+                HudEditor_ModifyDrawValues(&tatlLeft, &tatlTop, &tatlWidth, &tatlHeight, &tatlDsdx, &tatlDtdy);
+            }
+            hudEditorActiveElement = HUD_EDITOR_ELEMENT_NONE;
+            gSPWideTextureRectangle(OVERLAY_DISP++, tatlLeft << 2, tatlTop << 2, (tatlLeft + tatlWidth) << 2,
+                                    (tatlTop + tatlHeight) << 2, G_TX_RENDERTILE, 0, 0, tatlDsdx, tatlDtdy);
         }
         if (interfaceCtx->tatlCalling && (--sCUpTimer == 0)) {
             sCUpInvisible ^= 1;
@@ -6551,8 +6558,14 @@ void ModernControls_DrawReadyItem(PlayState* play) {
     gDPLoadTextureBlock(OVERLAY_DISP++, gEquippedItemOutlineTex, G_IM_FMT_IA, G_IM_SIZ_8b, 32, 32, 0,
                         G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
                         G_TX_NOLOD);
-    gSPTextureRectangle(OVERLAY_DISP++, left << 2, top << 2, (left + size) << 2, (top + size) << 2, G_TX_RENDERTILE, 0,
-                        0, (32 << 10) / size, (32 << 10) / size);
+    s16 width = size, height = size, dsdx = (32 << 10) / size, dtdy = (32 << 10) / size;
+    HudEditor_SetActiveElement(HUD_EDITOR_ELEMENT_C_RIGHT); // the square moves with the HUD editor's C-Right
+    if (HudEditor_ShouldOverrideDraw()) {
+        HudEditor_ModifyDrawValues(&left, &top, &width, &height, &dsdx, &dtdy);
+    }
+    hudEditorActiveElement = HUD_EDITOR_ELEMENT_NONE;
+    gSPWideTextureRectangle(OVERLAY_DISP++, left << 2, top << 2, (left + width) << 2, (top + height) << 2,
+                            G_TX_RENDERTILE, 0, 0, dsdx, dtdy);
 
     // The icon and the ammo, drawn as C-Right's (its place) with C-Left's item, then C-Right given back
     BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_C_RIGHT) = BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_C_LEFT);

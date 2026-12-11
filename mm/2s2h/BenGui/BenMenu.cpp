@@ -151,6 +151,8 @@ static const std::vector<const char*> speedModifierModeOptions = {
     "Toggle Buttons",
 };
 
+static const std::vector<const char*> modernControllerTypes = { "Auto", "Xbox", "PlayStation", "Switch" };
+
 static const std::vector<const char*> dashAfterRollOptions = {
     "Off",                   // DASH_AFTER_ROLL_OFF
     "On",                    // DASH_AFTER_ROLL_ON
@@ -1126,6 +1128,13 @@ void BenMenu::AddEnhancements() {
     AddWidget(path, "Faster Hookshot", WIDGET_CVAR_CHECKBOX)
         .CVar("gEnhancements.Player.FasterHookshot")
         .Options(CheckboxOptions().Tooltip("Speeds up the time it takes for the Hookshot to fire and retract."));
+    AddWidget(path, "Controller Type", WIDGET_CVAR_COMBOBOX)
+        .CVar("gModernControls.ControllerType")
+        .Options(ComboboxOptions()
+                     .Tooltip("Which buttons your controller has, for its button icons and where confirm and cancel "
+                              "go. Auto asks the controller; choose its kind if it reports itself as another (some "
+                              "third-party pads do).")
+                     .ComboVec(&modernControllerTypes));
     AddWidget(path, "Reset Controller to Modern Controls", WIDGET_BUTTON)
         .Callback([](WidgetInfo& info) { ModernControlsMapping_Apply(); })
         .Options(ButtonOptions().Tooltip("Rewrites the controller's buttons to the Modern Controls layout for the "
