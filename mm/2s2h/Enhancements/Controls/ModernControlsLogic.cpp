@@ -77,6 +77,55 @@ uint32_t TranslateGameplayButtons(uint32_t b) {
     return out;
 }
 
+static Glyph Confirm(bool nintendo) {
+    return nintendo ? Glyph::East : Glyph::South;
+}
+
+Glyph OcarinaNoteGlyph(int buttonIndex, bool nintendo) {
+    switch (buttonIndex) {
+        case 0: return Glyph::LB;           // A: D4
+        case 1: return Glyph::RB;           // C-Down: F4
+        case 2: return Confirm(nintendo);   // C-Right: A4
+        case 3: return Glyph::West;         // C-Left: B4
+        case 4: return Glyph::North;        // C-Up: D5
+        default: return Glyph::None;
+    }
+}
+
+Glyph TextButtonGlyph(uint8_t c, bool nintendo, bool songText) {
+    if (songText) {
+        switch (c) {
+            case 0xB0: return OcarinaNoteGlyph(0, nintendo);
+            case 0xB7: return OcarinaNoteGlyph(1, nintendo);
+            case 0xB9: return OcarinaNoteGlyph(2, nintendo);
+            case 0xB8: return OcarinaNoteGlyph(3, nintendo);
+            case 0xB6: return OcarinaNoteGlyph(4, nintendo);
+            default: break;
+        }
+    }
+    switch (c) {
+        case 0xB0: return Confirm(nintendo);  // A
+        case 0xB1: return Glyph::West;        // B: the sword
+        case 0xB2:                            // C, and C-Down/Left/Right: items, now the ready item
+        case 0xB7:
+        case 0xB8:
+        case 0xB9: return Glyph::RT;
+        case 0xB4: return Glyph::LB;          // R: the shield
+        case 0xB5: return Glyph::LT;          // Z: target
+        case 0xB6: return Glyph::DRight;      // C-Up: Tatl
+        default: return Glyph::None;          // L, Z-target arrow, control pad, and anything not a button
+    }
+}
+
+bool IsSongText(const uint8_t* chars, size_t count) {
+    int notes = 0;
+    for (size_t i = 0; i < count; i++) {
+        uint8_t c = chars[i];
+        notes += (c == 0xB0 || (c >= 0xB6 && c <= 0xB9)) ? 1 : 0;
+    }
+    return notes >= 3;
+}
+
 bool PassCancel(const CancelContext& c) {
     return c.holdingItem || c.aiming || c.firstPerson || c.onDekuFlower || c.formSpecialState || c.ocarinaOut;
 }

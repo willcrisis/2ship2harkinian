@@ -1,4 +1,5 @@
 #include "prevent_bss_reordering.h"
+#include "2s2h/Enhancements/Controls/ModernControls.h"
 #include "global.h"
 #include "segment_symbols.h"
 #include "z64horse.h"
@@ -949,6 +950,30 @@ void Message_DrawTextChar(PlayState* play, TexturePtr texture, Gfx** gfxP) {
                         sCharTexScale, sCharTexScale);
     *gfxP = gfx++;
 }
+
+// #region 2S2H [Modern Controls] A button icon in text: Message_DrawTextChar for a 16x16 IA8 texture
+void Message_DrawTextCharIA8(PlayState* play, TexturePtr texture, Gfx** gfxP) {
+    MessageContext* msgCtx = &play->msgCtx;
+    Gfx* gfx = *gfxP;
+    s16 x = msgCtx->textPosX;
+    s16 y = msgCtx->textPosY;
+
+    gDPPipeSync(gfx++);
+    gDPLoadTextureBlock(gfx++, texture, G_IM_FMT_IA, G_IM_SIZ_8b, 16, 16, 0, G_TX_NOMIRROR | G_TX_CLAMP,
+                        G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+    if ((msgCtx->textBoxType != TEXTBOX_TYPE_CLEAR) && (msgCtx->textBoxType != TEXTBOX_TYPE_NOTEBOOK_NOTIFICATION) &&
+        !play->pauseCtx.bombersNotebookOpen) {
+        gDPSetPrimColor(gfx++, 0, 0, 0, 0, 0, msgCtx->textColorAlpha);
+        gSPTextureRectangle(gfx++, (x + 1) << 2, (y + 1) << 2, (x + sCharTexSize + 1) << 2, (y + sCharTexSize + 1) << 2,
+                            G_TX_RENDERTILE, 0, 0, sCharTexScale, sCharTexScale);
+        gDPPipeSync(gfx++);
+    }
+    gDPSetPrimColor(gfx++, 0, 0, msgCtx->textColorR, msgCtx->textColorG, msgCtx->textColorB, msgCtx->textColorAlpha);
+    gSPTextureRectangle(gfx++, x << 2, y << 2, (x + sCharTexSize) << 2, (y + sCharTexSize) << 2, G_TX_RENDERTILE, 0, 0,
+                        sCharTexScale, sCharTexScale);
+    *gfxP = gfx++;
+}
+// #endregion
 
 s16 sTextboxWidth = 256;
 s16 sTextboxHeight = 64;
@@ -4277,7 +4302,7 @@ void Message_DrawOcarinaButtons(PlayState* play, Gfx** gfxP) {
                         gDPSetEnvColor(gfx++, 10, 10, 10, 0);
 
                         gDPLoadTextureBlock(
-                            gfx++, sOcarinaButtonTextures[gOcarinaSongButtons[sOcarinaButtonStepG].buttonIndex[i]],
+                            gfx++, /* 2S2H [Modern Controls] */ ModernControls_OcarinaNoteTexture(gOcarinaSongButtons[sOcarinaButtonStepG].buttonIndex[i], sOcarinaButtonTextures[gOcarinaSongButtons[sOcarinaButtonStepG].buttonIndex[i]]),
                             G_IM_FMT_IA, G_IM_SIZ_8b, 16, 16, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
                             G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
 
@@ -4316,7 +4341,7 @@ void Message_DrawOcarinaButtons(PlayState* play, Gfx** gfxP) {
                         gDPSetEnvColor(gfx++, sOcarinaButtonCEnvR, sOcarinaButtonCEnvG, sOcarinaButtonCEnvB, 0);
                     }
 
-                    gDPLoadTextureBlock(gfx++, sOcarinaButtonTextures[sOcarinaButtonIndexBuf[i]], G_IM_FMT_IA,
+                    gDPLoadTextureBlock(gfx++, /* 2S2H [Modern Controls] */ ModernControls_OcarinaNoteTexture(sOcarinaButtonIndexBuf[i], sOcarinaButtonTextures[sOcarinaButtonIndexBuf[i]]), G_IM_FMT_IA,
                                         G_IM_SIZ_8b, 16, 16, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
                                         G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
 

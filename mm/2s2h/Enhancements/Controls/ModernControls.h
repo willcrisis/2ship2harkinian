@@ -36,6 +36,17 @@ struct PlayState;
 int ModernControls_IsOn(void);
 void ModernControlsHud_Draw(struct PlayState* play);
 
+// Button icons (ModernControlsGlyphs.cpp). A glyph is ModernControls::Glyph as an int; 0 is none.
+#define MODERN_FAMILY_XBOX 0
+#define MODERN_FAMILY_PLAYSTATION 1
+#define MODERN_FAMILY_SWITCH 2
+int ModernControls_Family(void);
+const char* ModernControls_GlyphTexture(int glyph); // a 16x16 IA8 texture's resource path, or NULL
+void ModernControls_GlyphColor(int glyph, unsigned char* r, unsigned char* g, unsigned char* b);
+int ModernControls_TextButtonGlyph(unsigned char character, int songText);
+int ModernControls_IsSongText(const char* chars, int count);
+const char* ModernControls_OcarinaNoteTexture(int buttonIndex, const char* original);
+
 #ifdef __cplusplus
 }
 #endif

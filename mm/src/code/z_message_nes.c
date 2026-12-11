@@ -1,4 +1,6 @@
 #include "global.h"
+#include "2s2h/Enhancements/Controls/ModernControls.h"
+void Message_DrawTextCharIA8(PlayState* play, TexturePtr texture, Gfx** gfxP);
 #include "message_data_fmt_nes.h"
 #include "message_data_static.h"
 #include "assets/interface/message_texture_static/message_texture_static.h"
@@ -442,6 +444,10 @@ void Message_DrawTextNES(PlayState* play, Gfx** gfxP, u16 textDrawPos) {
     s16 prevR;
     s16 prevG;
     s16 prevB;
+    // 2S2H [Modern Controls] Button symbols show the connected controller's buttons; a song's notes, its note buttons
+    s32 modernSongText = ModernControls_IsOn()
+                             ? ModernControls_IsSongText(msgCtx->decodedBuffer.schar, msgCtx->decodedTextLen)
+                             : false;
 
     msgCtx->textPosX = msgCtx->lineIndent[0] + msgCtx->textPosXTarget;
     msgCtx->textPosY = msgCtx->textPosYTarget;
@@ -917,7 +923,24 @@ void Message_DrawTextNES(PlayState* play, Gfx** gfxP, u16 textDrawPos) {
                     Audio_PlaySfx(NA_SE_NONE);
                 }
 
-                if (((u8)character >= MESSAGE_BTN_A) && ((u8)character <= MESSAGE_CONTROL_PAD)) {
+                // #region 2S2H [Modern Controls]
+                s32 modernGlyph = ModernControls_IsOn() ? ModernControls_TextButtonGlyph((u8)character, modernSongText) : 0;
+                if (modernGlyph != 0) {
+                    u8 glyphR, glyphG, glyphB;
+                    prevR = msgCtx->textColorR;
+                    prevG = msgCtx->textColorG;
+                    prevB = msgCtx->textColorB;
+                    ModernControls_GlyphColor(modernGlyph, &glyphR, &glyphG, &glyphB);
+                    msgCtx->textColorR = glyphR;
+                    msgCtx->textColorG = glyphG;
+                    msgCtx->textColorB = glyphB;
+                    Message_DrawTextCharIA8(play, (TexturePtr)ModernControls_GlyphTexture(modernGlyph), &gfx);
+                    msgCtx->textColorR = prevR;
+                    msgCtx->textColorG = prevG;
+                    msgCtx->textColorB = prevB;
+                } else
+                    // #endregion
+                    if (((u8)character >= MESSAGE_BTN_A) && ((u8)character <= MESSAGE_CONTROL_PAD)) {
                     prevR = msgCtx->textColorR;
                     prevG = msgCtx->textColorG;
                     prevB = msgCtx->textColorB;

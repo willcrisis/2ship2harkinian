@@ -99,6 +99,33 @@ static void hold_repeats_steps() {
     assert(r.Update(-1) == -1); // so does a new press
 }
 
+static void text_button_glyphs() {
+    // Gameplay text: A confirm, B sword (left face), C buttons ZR, R the shield (LB), Z target (LT), C-Up D-pad Right.
+    assert(TextButtonGlyph(0xB0, false, false) == Glyph::South);
+    assert(TextButtonGlyph(0xB0, true, false) == Glyph::East); // Switch: confirm on the right
+    assert(TextButtonGlyph(0xB1, false, false) == Glyph::West);
+    assert(TextButtonGlyph(0xB2, false, false) == Glyph::RT);
+    assert(TextButtonGlyph(0xB4, false, false) == Glyph::LB);
+    assert(TextButtonGlyph(0xB5, false, false) == Glyph::LT);
+    assert(TextButtonGlyph(0xB6, false, false) == Glyph::DRight);
+    assert(TextButtonGlyph(0xB7, false, false) == Glyph::RT);
+    assert(TextButtonGlyph(0xB3, false, false) == Glyph::None); // N64 L: no modern button, the game's own glyph
+    assert(TextButtonGlyph(0x41, false, false) == Glyph::None); // not a button
+    // Song text: the notes, lowest to highest L, R, confirm, left, top.
+    assert(TextButtonGlyph(0xB0, false, true) == Glyph::LB);
+    assert(TextButtonGlyph(0xB7, false, true) == Glyph::RB);
+    assert(TextButtonGlyph(0xB9, true, true) == Glyph::East);
+    assert(TextButtonGlyph(0xB8, false, true) == Glyph::West);
+    assert(TextButtonGlyph(0xB6, false, true) == Glyph::North);
+    // The ocarina staff: button indices A, C-Down, C-Right, C-Left, C-Up.
+    assert(OcarinaNoteGlyph(0, false) == Glyph::LB && OcarinaNoteGlyph(4, false) == Glyph::North);
+    assert(OcarinaNoteGlyph(2, true) == Glyph::East && OcarinaNoteGlyph(9, false) == Glyph::None);
+    // A message that writes three or more notes is a song.
+    const uint8_t song[] = { 'P', 0xB9, 0xB0, 0xB7, '.' };
+    const uint8_t talk[] = { 'P', 'r', 'e', 's', 's', 0xB6 };
+    assert(IsSongText(song, sizeof(song)) && !IsSongText(talk, sizeof(talk)));
+}
+
 static void cancel_filter() {
     CancelContext c{};
     assert(!PassCancel(c));
@@ -114,6 +141,7 @@ int main() {
     hold_tap_and_open();
     translate_bits();
     hold_repeats_steps();
+    text_button_glyphs();
     cancel_filter();
     std::puts("ModernControlsLogic: all passed");
     return 0;

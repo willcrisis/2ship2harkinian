@@ -96,33 +96,13 @@ void ModernControlsMapping_Restore() {
     }
 }
 
-static bool IsNintendoPad() {
-    for (int i = 0; i < SDL_NumJoysticks(); i++) {
-        if (!SDL_IsGameController(i)) {
-            continue;
-        }
-        switch (SDL_GameControllerTypeForIndex(i)) {
-            case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO:
-#if SDL_VERSION_ATLEAST(2, 24, 0)
-            case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
-            case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
-            case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
-#endif
-                return true;
-            default:
-                return false; // the first gamepad decides
-        }
-    }
-    return false;
-}
-
 void ModernControlsMapping_Apply() {
     if (!ModernControls_IsOn()) {
         return;
     }
     // SDL names face buttons by position (A = bottom), except on Nintendo pads while SDL's "use button labels" hint is
     // on (SDL2's default), where A is the button labelled A (right).
-    bool nintendo = IsNintendoPad();
+    bool nintendo = ModernControls_Family() == MODERN_FAMILY_SWITCH;
     bool labels = nintendo && SDL_GetHintBoolean(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, SDL_TRUE);
     int south = labels ? SDL_CONTROLLER_BUTTON_B : SDL_CONTROLLER_BUTTON_A;
     int east = labels ? SDL_CONTROLLER_BUTTON_A : SDL_CONTROLLER_BUTTON_B;

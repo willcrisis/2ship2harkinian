@@ -68,6 +68,18 @@ struct RepeatStepper {
 // the keyboard's must keep working.
 uint32_t TranslateGameplayButtons(uint32_t buttons);
 
+// Button icons (tools/make_modern_controls_icons.py draws one set per controller family). Positions, not labels:
+// South is A on Xbox, Cross on PlayStation, B on Switch.
+enum class Glyph { None, South, East, West, North, LB, RB, LT, RT, DRight };
+
+// The icon for a text button symbol (0xB0 A ... 0xBB), or None to keep the game's own. In song text the A and
+// C-arrow symbols are ocarina notes; elsewhere they are the buttons the modern layout put those actions on.
+Glyph TextButtonGlyph(uint8_t messageChar, bool nintendo, bool songText);
+// The icon for an ocarina staff note, by the game's button index (A, C-Down, C-Right, C-Left, C-Up).
+Glyph OcarinaNoteGlyph(int buttonIndex, bool nintendo);
+// A message that writes three or more note symbols (A and the C-arrows) is a song.
+bool IsSongText(const uint8_t* chars, size_t count);
+
 // When cancel's N64 B may reach the game: only to back out of something.
 struct CancelContext {
     bool holdingItem;
