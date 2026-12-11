@@ -50,8 +50,8 @@ HoldEvent HoldTracker::Update(bool held, int threshold) {
 }
 
 uint32_t TranslateGameplayButtons(uint32_t b) {
-    uint32_t out = b & ~(kBtnB | kBtnDUp | kBtnDRight | kBtnCLeft | kBtnCRight | kBtnCDown | kBtnCUp |
-                         kBtnCustomReadyItem | kBtnCustomItemRow | kBtnCustomSword | kBtnCustomPrevItem);
+    uint32_t out = b & ~(kBtnB | kBtnDUp | kBtnDRight | kBtnCustomReadyItem | kBtnCustomItemRow | kBtnCustomSword |
+                         kBtnCustomPrevItem);
     if (b & kBtnCustomSword) {
         out |= kBtnB;
     }

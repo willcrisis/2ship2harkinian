@@ -500,8 +500,10 @@ void PadMgr_UpdateInputs(void) {
 
         // Calculate pressed and relative inputs
         diff = input->prev.button ^ input->cur.button;
-        input->press.button |= (u16)(diff & input->cur.button);
-        input->rel.button |= (u16)(diff & input->prev.button);
+        // #region 2S2H [Port] Keep the custom button bits above 16 (Modern Controls reads their presses)
+        input->press.button |= (diff & input->cur.button);
+        input->rel.button |= (diff & input->prev.button);
+        // #endregion
 
         if (1) {}
         PadMgr_AdjustInput(input);

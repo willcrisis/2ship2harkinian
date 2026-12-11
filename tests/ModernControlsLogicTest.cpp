@@ -74,8 +74,10 @@ static void hold_tap_and_open() {
 static void translate_bits() {
     uint32_t in = kBtnCustomSword | kBtnCustomReadyItem | kBtnDRight | kBtnB | kBtnDUp;
     assert(TranslateGameplayButtons(in) == (kBtnB | kBtnCLeft | kBtnCUp));
-    // The pad's own C bits and the row/previous bits never reach the game.
-    assert(TranslateGameplayButtons(kBtnCDown | kBtnCustomItemRow | kBtnCustomPrevItem) == 0);
+    // C bits pass (the modern pad mapping sends none; the keyboard's keep working); the row/previous bits never reach
+    // the game.
+    assert(TranslateGameplayButtons(kBtnCDown | kBtnCRight | kBtnCustomItemRow | kBtnCustomPrevItem) ==
+           (kBtnCDown | kBtnCRight));
     // Everything else passes untouched.
     assert(TranslateGameplayButtons(kBtnA | kBtnZ | kBtnR | kBtnDLeft | kBtnDDown) ==
            (kBtnA | kBtnZ | kBtnR | kBtnDLeft | kBtnDDown));

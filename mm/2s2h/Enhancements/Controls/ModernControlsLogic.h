@@ -55,7 +55,8 @@ struct HoldTracker {
 };
 
 // Gameplay input as the game should see it: sword -> B, ready item -> C-Left, D-pad Right -> C-Up. Cancel's B,
-// D-pad Up (the tracker's), the pad's own C bits and the row/previous bits are dropped.
+// D-pad Up (the tracker's) and the row/previous bits are dropped. C bits pass: the modern pad mapping sends none, and
+// the keyboard's must keep working.
 uint32_t TranslateGameplayButtons(uint32_t buttons);
 
 // When cancel's N64 B may reach the game: only to back out of something.

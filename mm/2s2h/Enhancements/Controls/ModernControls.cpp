@@ -2,6 +2,7 @@
 
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <libultraship/libultraship.h>
+#include <algorithm>
 #include <string>
 #include "2s2h/BenPort.h"
 #include "2s2h/GameInteractor/GameInteractor.h"
@@ -18,7 +19,7 @@ s32 Player_UpperAction_8(Player* thisx, PlayState* play);
 }
 
 #define CVAR CVarGetInteger(CVAR_MODERN_CONTROLS, 0)
-#define CVAR_SAVED_DONE CVAR_MODERN_CONTROLS ".Saved.Done"
+#define CVAR_SAVED_DONE CVAR_MODERN_CONTROLS_SAVED ".Done"
 
 using namespace ModernControls;
 
@@ -39,7 +40,9 @@ static const char* const sDependencies[] = {
 };
 
 static std::string SavedName(const char* cvar) {
-    return std::string(CVAR_MODERN_CONTROLS ".Saved.") + cvar;
+    std::string name = cvar;
+    std::replace(name.begin(), name.end(), '.', '_'); // one flat key: no saved key may be the parent of another
+    return std::string(CVAR_MODERN_CONTROLS_SAVED ".") + name;
 }
 
 // Idempotent: runs at start-up with the option already on, and on every change of it (ShipInit's update path), so
@@ -93,9 +96,17 @@ static uint8_t EquipItemForSlot(uint8_t slot) {
     }
 }
 
+// A bottle in use writes what it caught into the slot its C button holds when the action ends; changing the ready item
+// meanwhile would overwrite another item.
+static bool ReadyItemLocked() {
+    Player* player = gPlayState != NULL ? GET_PLAYER(gPlayState) : NULL;
+    return player != NULL && player->heldItemAction >= PLAYER_IA_BOTTLE_MIN &&
+           player->heldItemAction <= PLAYER_IA_BOTTLE_FAIRY;
+}
+
 void ModernControls_EquipReadySlot(uint8_t slot) {
     uint8_t current = C_SLOT_EQUIP(0, EQUIP_SLOT_C_LEFT);
-    if (slot == SLOT_NONE || gSaveContext.save.saveInfo.inventory.items[slot] == ITEM_NONE) {
+    if (ReadyItemLocked() || slot == SLOT_NONE || gSaveContext.save.saveInfo.inventory.items[slot] == ITEM_NONE) {
         return;
     }
     if (slot != current) {
@@ -165,14 +176,19 @@ static bool sPrevFrameAdv = false;
 static HoldTracker sMaskButton;
 static bool sStickWasPushed = false;
 
+// Free play, with the HUD's item buttons not all switched off. Not C-Left's own status: the game greys it whenever the
+// current form can't use the ready item, which is exactly when the row is needed.
 static bool GameplayAllowsRow() {
     if (gPlayState == NULL || GET_PLAYER(gPlayState) == NULL) {
         return false;
     }
-    return !IS_PAUSED(&gPlayState->pauseCtx) && gPlayState->msgCtx.msgMode == MSGMODE_NONE &&
+    bool anyItemButton = false;
+    for (int b = EQUIP_SLOT_B; b <= EQUIP_SLOT_C_RIGHT; b++) {
+        anyItemButton |= gSaveContext.buttonStatus[b] != BTN_DISABLED;
+    }
+    return anyItemButton && !IS_PAUSED(&gPlayState->pauseCtx) && gPlayState->msgCtx.msgMode == MSGMODE_NONE &&
            gPlayState->csCtx.state == CS_STATE_IDLE && gPlayState->gameOverCtx.state == GAMEOVER_INACTIVE &&
-           gPlayState->transitionTrigger == TRANS_TRIGGER_OFF &&
-           gSaveContext.buttonStatus[EQUIP_SLOT_C_LEFT] != BTN_DISABLED;
+           gPlayState->transitionTrigger == TRANS_TRIGGER_OFF && !Player_InCsMode(gPlayState);
 }
 
 static bool UsableByForm(uint8_t item) {
@@ -216,6 +232,7 @@ static void OpenRow(bool masks) {
     sRowIndex = index;
     sRowIsMasks = masks;
     sRowOpen = true;
+    sInjectDpadUp = false;
     sPrevFrameAdv = gPlayState->frameAdvCtx.enabled;
     gPlayState->frameAdvCtx.enabled = true; // Play_Update skips the world; drawing goes on
     sFrozeGame = true;
@@ -264,11 +281,13 @@ static void ReserveOcarinaSlot() {
     }
 }
 
-static void OnGameStateUpdate() {
+// Runs before the game's own update (OnGameStateMainStart), on this frame's input: a Start that closes the row reaches
+// the pause menu this frame, and the right stick can be taken from the camera while the row is open.
+static void OnGameStateMainStart() {
     if (gPlayState == NULL) {
         return;
     }
-    const Input* in = CONTROLLER1(&gPlayState->state);
+    Input* in = CONTROLLER1(&gPlayState->state);
     bool allowed = GameplayAllowsRow();
 
     if (sRowOpen) {
@@ -283,7 +302,7 @@ static void OnGameStateUpdate() {
         if (!sRowIsMasks && !(in->cur.button & BTN_CUSTOM_ITEM_ROW)) {
             PickRow();
         }
-    } else if (allowed && (in->press.button & BTN_CUSTOM_ITEM_ROW)) {
+    } else if (allowed && !ReadyItemLocked() && (in->press.button & BTN_CUSTOM_ITEM_ROW)) {
         OpenRow(false);
     }
 
@@ -312,6 +331,10 @@ static void OnGameStateUpdate() {
     if (allowed) {
         ReserveOcarinaSlot();
     }
+    if (sRowOpen) { // the row has the stick: the camera (still updated while frozen) must not turn
+        in->cur.right_stick_x = 0;
+        in->cur.right_stick_y = 0;
+    }
 }
 
 ModernRowView ModernControls_GetRowView() {
@@ -324,7 +347,7 @@ void RegisterModernControls() {
         CloseRow(); // the option turned off with a row open must not leave the game frozen
     }
     COND_HOOK(OnPassPlayerInputs, CVAR, OnPassPlayerInputs);
-    COND_HOOK(OnGameStateUpdate, CVAR, OnGameStateUpdate);
+    COND_HOOK(OnGameStateMainStart, CVAR, OnGameStateMainStart);
     COND_HOOK(OnPlayDestroy, CVAR, []() { CloseRow(); });
     COND_HOOK(OnSceneInit, CVAR, [](s8, s8) { CloseRow(); });
 }

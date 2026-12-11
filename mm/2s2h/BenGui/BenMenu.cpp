@@ -1134,6 +1134,7 @@ void BenMenu::AddEnhancements() {
             "Equips, Free Look, right stick aiming and custom ocarina controls. Turning it off restores them and "
             "your previous button mapping."));
     AddWidget(path, "Reapply Modern Controls for This Controller", WIDGET_BUTTON)
+        .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_MODERN_CONTROLS, 0); })
         .Callback([](WidgetInfo& info) { ModernControlsMapping_Apply(); })
         .Options(ButtonOptions().Tooltip("With Modern Controls on, rewrites the button mapping for the controller "
                                          "connected now (Switch or Xbox/PlayStation layout)."));

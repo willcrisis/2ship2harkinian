@@ -14,7 +14,7 @@
 // player's gamepad mapping ids are kept in CVars first; their details stay in the config because they are only
 // unlisted (ClearButtonMappingId), never erased, so Restore can load them back by id.
 
-#define CVAR_SAVED_MAP_PREFIX CVAR_MODERN_CONTROLS ".Saved.Map."
+#define CVAR_SAVED_MAP_PREFIX CVAR_MODERN_CONTROLS_SAVED ".Map."
 
 static const CONTROLLERBUTTONS_T sManagedBits[] = {
     BTN_A,
@@ -147,10 +147,12 @@ void ModernControlsMapping_Apply() {
         { BTN_DDOWN, SDL_CONTROLLER_BUTTON_DPAD_DOWN },
         { BTN_DLEFT, SDL_CONTROLLER_BUTTON_DPAD_LEFT },
         { BTN_DRIGHT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT },
-        // Ocarina notes, lowest to highest, by position on every pad (the user's layout).
+        // Ocarina notes, lowest to highest (the user's layout). A4 sits on the confirm button, as the remake's notes
+        // use A: the bottom face on Xbox/PlayStation, the right face on Switch, where the bottom face is cancel and
+        // N64 B would put the ocarina away.
         { BTN_CUSTOM_OCARINA_NOTE_D4, SDL_CONTROLLER_BUTTON_LEFTSHOULDER },
         { BTN_CUSTOM_OCARINA_NOTE_F4, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER },
-        { BTN_CUSTOM_OCARINA_NOTE_A4, south },
+        { BTN_CUSTOM_OCARINA_NOTE_A4, confirm },
         { BTN_CUSTOM_OCARINA_NOTE_B4, west },
         { BTN_CUSTOM_OCARINA_NOTE_D5, north },
     };

@@ -3,6 +3,9 @@
 // in the item-wheel-mod project). Functions shared by ModernControls*.cpp and the menus.
 
 #define CVAR_MODERN_CONTROLS "gEnhancements.Controls.ModernLayout"
+// What turning the option on saved, to give back when it's turned off. Not under the option's own CVar: libultraship's
+// config can't hold a key that is both a value and the parent of other keys.
+#define CVAR_MODERN_CONTROLS_SAVED "gModernControlsSaved"
 
 #ifdef __cplusplus
 #include <cstdint>
