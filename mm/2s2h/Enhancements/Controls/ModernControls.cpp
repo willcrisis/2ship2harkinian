@@ -206,7 +206,7 @@ static std::vector<RowEntry> BuildItemRow() {
 static std::vector<RowEntry> BuildMaskRow() {
     return BuildRow(gSaveContext.save.saveInfo.inventory.items, SLOT_MASK_FIERCE_DEITY + 1,
                     [](uint8_t slot, uint8_t item) {
-                        return (slot == SLOT_LENS_OF_TRUTH || slot >= SLOT_MASK_POSTMAN) && UsableByForm(item);
+                        return slot >= SLOT_MASK_POSTMAN && UsableByForm(item);
                     });
 }
 
@@ -272,12 +272,12 @@ static void StepRow(const Input* in) {
     }
 }
 
-static void ReserveOcarinaSlot() {
-    if (gSaveContext.save.saveInfo.inventory.items[SLOT_OCARINA] == ITEM_OCARINA_OF_TIME &&
-        DPAD_BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_D_LEFT) != ITEM_OCARINA_OF_TIME) {
-        DPAD_BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_D_LEFT) = ITEM_OCARINA_OF_TIME;
-        DPAD_SLOT_EQUIP(0, EQUIP_SLOT_D_LEFT) = SLOT_OCARINA;
-        Interface_Dpad_LoadItemIcon(gPlayState, EQUIP_SLOT_D_LEFT);
+// The fixed D-pad items: the ocarina on Left and the Lens of Truth on Down, put back whenever owned.
+static void ReserveDpadSlot(u8 dpadButton, u8 slot, u8 item) {
+    if (gSaveContext.save.saveInfo.inventory.items[slot] == item && DPAD_BUTTON_ITEM_EQUIP(0, dpadButton) != item) {
+        DPAD_BUTTON_ITEM_EQUIP(0, dpadButton) = item;
+        DPAD_SLOT_EQUIP(0, dpadButton) = slot;
+        Interface_Dpad_LoadItemIcon(gPlayState, dpadButton);
     }
 }
 
@@ -329,7 +329,8 @@ static void OnGameStateMainStart() {
     }
 
     if (allowed) {
-        ReserveOcarinaSlot();
+        ReserveDpadSlot(EQUIP_SLOT_D_LEFT, SLOT_OCARINA, ITEM_OCARINA_OF_TIME);
+        ReserveDpadSlot(EQUIP_SLOT_D_DOWN, SLOT_LENS_OF_TRUTH, ITEM_LENS_OF_TRUTH);
     }
     if (sRowOpen) { // the row has the stick: the camera (still updated while frozen) must not turn
         in->cur.right_stick_x = 0;
