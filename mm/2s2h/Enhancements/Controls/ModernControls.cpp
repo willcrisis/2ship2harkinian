@@ -3,7 +3,6 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <libultraship/libultraship.h>
 #include <algorithm>
-#include <spdlog/spdlog.h>
 #include <string>
 #include "2s2h/BenPort.h"
 #include "2s2h/GameInteractor/GameInteractor.h"
@@ -328,12 +327,8 @@ static void OnGameStateMainStart() {
         if (!sRowIsMasks && !(in->cur.button & BTN_CUSTOM_ITEM_ROW)) {
             PickRow();
         }
-    } else if (in->press.button & BTN_CUSTOM_ITEM_ROW) {
-        SPDLOG_INFO("Modern Controls: item row button pressed (free play: {}, bottle out: {})", allowed,
-                    ReadyItemLocked());
-        if (allowed && !ReadyItemLocked()) {
-            OpenRow(false);
-        }
+    } else if (allowed && !ReadyItemLocked() && (in->press.button & BTN_CUSTOM_ITEM_ROW)) {
+        OpenRow(false);
     }
 
     if (!allowed && !sRowOpen) {
