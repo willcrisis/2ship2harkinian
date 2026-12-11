@@ -6,10 +6,11 @@
 > **This is an unofficial fork with a Modern Controls mod.** It is not affiliated with or endorsed by HarbourMasters.
 > For the official port, go to [HarbourMasters/2ship2harkinian](https://github.com/HarbourMasters/2ship2harkinian).
 >
-> **Modern Controls** (Enhancements > Gameplay) gives Majora's Mask a modern controller layout inspired by
-> recent Zelda remakes: one ready item on ZR chosen from an item row (hold R), a mask row on D-pad Up, the ocarina
+> **Modern Controls** is this fork's only control scheme: a modern controller layout inspired by recent Zelda
+> remakes: one ready item on ZR chosen from an item row (hold R), a mask row on D-pad Up, the ocarina
 > on D-pad Left, the Lens of Truth on D-pad Down, Tatl on D-pad Right, and button icons that match an Xbox,
-> PlayStation or Switch controller. The code lives in `mm/2s2h/Enhancements/Controls/`.
+> PlayStation or Switch controller. The layout follows the kind of controller you connect. For the N64 controls, use
+> the official port. The code lives in `mm/2s2h/Enhancements/Controls/`.
 >
 > **Download:** [latest release](https://github.com/willcrisis/2ship2harkinian/releases/latest) (Windows, macOS, Linux).
 >

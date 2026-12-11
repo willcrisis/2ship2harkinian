@@ -1416,8 +1416,7 @@ void BenInputEditorWindow::DrawPortTabContents(uint8_t portIndex) {
         DrawButtonLine("M2", portIndex, BTN_CUSTOM_MODIFIER2);
     }
 
-    if (CVarGetInteger("gEnhancements.Controls.ModernLayout", 0) &&
-        ImGui::CollapsingHeader("Modern Controls", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("Modern Controls", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
         DrawButtonLine("Ready Item", portIndex, BTN_CUSTOM_READY_ITEM);
         DrawButtonLine("Item Row", portIndex, BTN_CUSTOM_ITEM_ROW);
         DrawButtonLine("Sword", portIndex, BTN_CUSTOM_SWORD);

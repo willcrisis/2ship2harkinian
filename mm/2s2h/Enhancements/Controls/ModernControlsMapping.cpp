@@ -15,7 +15,6 @@
 // player's gamepad mapping ids are kept in CVars first; their details stay in the config because they are only
 // unlisted (ClearButtonMappingId), never erased, so Restore can load them back by id.
 
-#define CVAR_SAVED_MAP_PREFIX CVAR_MODERN_CONTROLS_SAVED ".Map."
 
 static const CONTROLLERBUTTONS_T sManagedBits[] = {
     BTN_A,
@@ -49,10 +48,6 @@ static std::shared_ptr<Ship::Controller> Port1() {
     return Ship::Context::GetRawInstance()->GetControlDeck()->GetControllerByPort(0);
 }
 
-static std::string SavedKey(CONTROLLERBUTTONS_T bit) {
-    return CVAR_SAVED_MAP_PREFIX + std::to_string(bit);
-}
-
 static std::vector<std::string> GamepadMappingIds(const std::shared_ptr<Ship::ControllerButton>& button) {
     std::vector<std::string> ids;
     for (auto& [id, mapping] : button->GetAllButtonMappings()) {
@@ -69,38 +64,7 @@ static void UnlistGamepadMappings(const std::shared_ptr<Ship::ControllerButton>&
     }
 }
 
-void ModernControlsMapping_SaveCurrent() {
-    auto port = Port1();
-    for (CONTROLLERBUTTONS_T bit : sManagedBits) {
-        std::string list;
-        for (auto& id : GamepadMappingIds(port->GetButton(bit))) {
-            list += id + ",";
-        }
-        CVarSetString(SavedKey(bit).c_str(), list.c_str());
-    }
-}
-
-void ModernControlsMapping_Restore() {
-    auto port = Port1();
-    for (CONTROLLERBUTTONS_T bit : sManagedBits) {
-        auto button = port->GetButton(bit);
-        UnlistGamepadMappings(button);
-        std::stringstream saved(CVarGetString(SavedKey(bit).c_str(), ""));
-        std::string id;
-        while (std::getline(saved, id, ',')) {
-            if (!id.empty()) {
-                button->LoadButtonMappingFromConfig(id);
-            }
-        }
-        button->SaveButtonMappingIdsToConfig();
-        CVarClear(SavedKey(bit).c_str());
-    }
-}
-
 void ModernControlsMapping_Apply() {
-    if (!ModernControls_IsOn()) {
-        return;
-    }
     // SDL names face buttons by position (A = bottom), except on Nintendo pads while SDL's "use button labels" hint is
     // on (SDL2's default), where A is the button labelled A (right).
     bool nintendo = ModernControls_Family() == MODERN_FAMILY_SWITCH;

@@ -8,7 +8,7 @@
 
 using ModernControls::Glyph;
 
-extern "C" int ModernControls_Family(void) {
+extern "C" int ModernControls_ConnectedFamily(void) {
     for (int i = 0; i < SDL_NumJoysticks(); i++) {
         if (!SDL_IsGameController(i)) {
             continue;
@@ -29,7 +29,12 @@ extern "C" int ModernControls_Family(void) {
                 return MODERN_FAMILY_XBOX;
         }
     }
-    return MODERN_FAMILY_XBOX;
+    return -1;
+}
+
+extern "C" int ModernControls_Family(void) {
+    int family = ModernControls_ConnectedFamily();
+    return family >= 0 ? family : MODERN_FAMILY_XBOX;
 }
 
 static bool Nintendo() {

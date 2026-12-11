@@ -2,7 +2,6 @@
 
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <libultraship/libultraship.h>
-#include <algorithm>
 #include <string>
 #include "2s2h/BenPort.h"
 #include "2s2h/GameInteractor/GameInteractor.h"
@@ -20,9 +19,6 @@ s32 Player_UpperAction_8(Player* thisx, PlayState* play);
 void Player_DetachHeldActor(PlayState* play, Player* thisx);
 }
 
-#define CVAR CVarGetInteger(CVAR_MODERN_CONTROLS, 0)
-#define CVAR_SAVED_DONE CVAR_MODERN_CONTROLS_SAVED ".Done"
-
 using namespace ModernControls;
 
 static_assert(kBtnCustomReadyItem == BTN_CUSTOM_READY_ITEM);
@@ -33,7 +29,7 @@ static_assert(kBtnCLeft == BTN_CLEFT && kBtnCUp == BTN_CUP && kBtnCDown == BTN_C
 static_assert(kBtnB == BTN_B && kBtnA == BTN_A && kBtnZ == BTN_Z && kBtnR == BTN_R);
 static_assert(kBtnDUp == BTN_DUP && kBtnDDown == BTN_DDOWN && kBtnDLeft == BTN_DLEFT && kBtnDRight == BTN_DRIGHT);
 
-// The 2Ship options Modern Controls turns on, kept as the player had them and given back when it's turned off.
+// The 2Ship options Modern Controls is built on: always on in this fork.
 static const char* const sDependencies[] = {
     "gEnhancements.Dpad.DpadEquips",
     "gEnhancements.Camera.FreeLook.Enable",
@@ -42,43 +38,34 @@ static const char* const sDependencies[] = {
     "gEnhancements.Playback.NoDropOcarinaInput", // notes play on the first frame of a press
 };
 
-static std::string SavedName(const char* cvar) {
-    std::string name = cvar;
-    std::replace(name.begin(), name.end(), '.', '_'); // one flat key: no saved key may be the parent of another
-    return std::string(CVAR_MODERN_CONTROLS_SAVED ".") + name;
+static void EnsureDependencies() {
+    bool changed = false;
+    for (const char* dep : sDependencies) {
+        if (!CVarGetInteger(dep, 0)) {
+            CVarSetInteger(dep, 1);
+            ShipInit::Init(dep); // registers that option's own hooks
+            changed = true;
+        }
+    }
+    if (changed) {
+        Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+    }
 }
 
-// Idempotent: runs at start-up with the option already on, and on every change of it (ShipInit's update path), so
-// the "Done" marker, not a remembered previous value, says whether the player's settings are saved.
-static void ApplyOnOff(bool on) {
-    bool saved = CVarGetInteger(CVAR_SAVED_DONE, 0);
-    if (on && !saved) {
-        for (const char* dep : sDependencies) {
-            CVarSetInteger(SavedName(dep).c_str(), CVarGetInteger(dep, 0));
-            CVarSetInteger(dep, 1);
-        }
-        ModernControlsMapping_SaveCurrent();
+// The layout is written for the kind of controller connected (Switch or Xbox/PlayStation), and again whenever another
+// kind is connected; the player's own rebinds stay until then.
+#define CVAR_LAYOUT_FAMILY "gModernControls.LayoutFamily"
+static void FollowControllerFamily() {
+    int family = ModernControls_ConnectedFamily();
+    if (family >= 0 && family != CVarGetInteger(CVAR_LAYOUT_FAMILY, -1)) {
         ModernControlsMapping_Apply();
-        CVarSetInteger(CVAR_SAVED_DONE, 1);
-    } else if (!on && saved) {
-        for (const char* dep : sDependencies) {
-            CVarSetInteger(dep, CVarGetInteger(SavedName(dep).c_str(), 0));
-            CVarClear(SavedName(dep).c_str());
-        }
-        ModernControlsMapping_Restore();
-        CVarClear(CVAR_SAVED_DONE);
-    } else {
-        return;
-    }
-    Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
-    // The dependencies' own hooks are registered by their update paths; run them now.
-    for (const char* dep : sDependencies) {
-        ShipInit::Init(dep);
+        CVarSetInteger(CVAR_LAYOUT_FAMILY, family);
+        Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
     }
 }
 
 extern "C" int ModernControls_IsOn(void) {
-    return CVAR;
+    return 1; // this fork's only control scheme
 }
 
 // ---- The ready item (C-Left; Majora's shares C-button items across forms) ----
@@ -301,6 +288,7 @@ static void ReserveDpadSlot(u8 dpadButton, u8 slot, u8 item) {
 // Runs before the game's own update (OnGameStateMainStart), on this frame's input: a Start that closes the row reaches
 // the pause menu this frame, and the right stick can be taken from the camera while the row is open.
 static void OnGameStateMainStart() {
+    FollowControllerFamily();
     if (gPlayState == NULL) {
         return;
     }
@@ -368,13 +356,10 @@ ModernRowView ModernControls_GetRowView() {
 }
 
 void RegisterModernControls() {
-    ApplyOnOff(CVAR);
-    if (!CVAR) {
-        CloseRow(); // the option turned off with a row open must not leave the game frozen
-    }
-    COND_HOOK(OnPassPlayerInputs, CVAR, OnPassPlayerInputs);
+    EnsureDependencies();
+    COND_HOOK(OnPassPlayerInputs, true, OnPassPlayerInputs);
     // Cancel puts away in human form, so A no longer offers "Put Away" there.
-    COND_VB_SHOULD(VB_SHOULD_PUTAWAY, CVAR, {
+    COND_VB_SHOULD(VB_SHOULD_PUTAWAY, true, {
         if (GET_PLAYER(gPlayState)->transformation == PLAYER_FORM_HUMAN) {
             *should = false;
         }
@@ -382,7 +367,7 @@ void RegisterModernControls() {
     // Pause menu: on the Item page nothing goes to the D-pad (its slots are fixed or Tatl's), and the ocarina and the
     // Lens of Truth, which have their own D-pad buttons, never become the ready item; on the Mask page masks go to
     // D-pad Up only.
-    COND_VB_SHOULD(VB_KALEIDO_EQUIP_ITEM_TO_BUTTON, CVAR, {
+    COND_VB_SHOULD(VB_KALEIDO_EQUIP_ITEM_TO_BUTTON, true, {
         va_arg(args, int); // cursorSlot
         u16 cursorItem = va_arg(args, int);
         PauseContext* pauseCtx = &gPlayState->pauseCtx;
@@ -403,9 +388,9 @@ void RegisterModernControls() {
             *should = false;
         }
     });
-    COND_HOOK(OnGameStateMainStart, CVAR, OnGameStateMainStart);
-    COND_HOOK(OnPlayDestroy, CVAR, []() { CloseRow(); });
-    COND_HOOK(OnSceneInit, CVAR, [](s8, s8) { CloseRow(); });
+    COND_HOOK(OnGameStateMainStart, true, OnGameStateMainStart);
+    COND_HOOK(OnPlayDestroy, true, []() { CloseRow(); });
+    COND_HOOK(OnSceneInit, true, [](s8, s8) { CloseRow(); });
 }
 
-static RegisterShipInitFunc initFunc(RegisterModernControls, { CVAR_MODERN_CONTROLS });
+static RegisterShipInitFunc initFunc(RegisterModernControls);

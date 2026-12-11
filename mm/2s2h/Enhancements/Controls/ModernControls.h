@@ -2,10 +2,6 @@
 // Modern Controls: the remake-style controller scheme (spec: docs/superpowers/specs/2026-12-10-modern-controls-design.md
 // in the item-wheel-mod project). Functions shared by ModernControls*.cpp and the menus.
 
-#define CVAR_MODERN_CONTROLS "gEnhancements.Controls.ModernLayout"
-// What turning the option on saved, to give back when it's turned off. Not under the option's own CVar: libultraship's
-// config can't hold a key that is both a value and the parent of other keys.
-#define CVAR_MODERN_CONTROLS_SAVED "gModernControlsSaved"
 
 #ifdef __cplusplus
 #include <cstdint>
@@ -13,9 +9,7 @@
 #include "ModernControlsLogic.h"
 
 // Mapping (ModernControlsMapping.cpp)
-void ModernControlsMapping_SaveCurrent();
-void ModernControlsMapping_Apply();
-void ModernControlsMapping_Restore();
+void ModernControlsMapping_Apply(); // writes port 1's gamepad mapping for the connected controller's family
 
 // The ready item: the current form's C-Left, written as the pause menu's equip writes it.
 void ModernControls_EquipReadySlot(uint8_t slot);
@@ -41,7 +35,8 @@ void ModernControls_DrawReadyItem(struct PlayState* play); // z_parameter.c
 #define MODERN_FAMILY_XBOX 0
 #define MODERN_FAMILY_PLAYSTATION 1
 #define MODERN_FAMILY_SWITCH 2
-int ModernControls_Family(void);
+int ModernControls_Family(void);          // for icons: Xbox when no gamepad is connected
+int ModernControls_ConnectedFamily(void); // -1 when no gamepad is connected
 const char* ModernControls_GlyphTexture(int glyph); // a 16x16 IA8 texture's resource path, or NULL
 void ModernControls_GlyphColor(int glyph, unsigned char* r, unsigned char* g, unsigned char* b);
 int ModernControls_TextButtonGlyph(unsigned char character, int songText);
