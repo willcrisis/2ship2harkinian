@@ -1,0 +1,72 @@
+#pragma once
+// Modern Controls: game-free decisions, kept apart so tests/ModernControlsLogicTest.cpp can check them without the game.
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+namespace ModernControls {
+
+// N64 bits (libultraship/libultra/controller.h) and the mod's custom bits (2s2h/BenPort.h); static_asserts in
+// ModernControls.cpp keep them equal.
+constexpr uint32_t kBtnCRight = 0x00001;
+constexpr uint32_t kBtnCLeft = 0x00002;
+constexpr uint32_t kBtnCDown = 0x00004;
+constexpr uint32_t kBtnCUp = 0x00008;
+constexpr uint32_t kBtnR = 0x00010;
+constexpr uint32_t kBtnDRight = 0x00100;
+constexpr uint32_t kBtnDLeft = 0x00200;
+constexpr uint32_t kBtnDDown = 0x00400;
+constexpr uint32_t kBtnDUp = 0x00800;
+constexpr uint32_t kBtnZ = 0x02000;
+constexpr uint32_t kBtnB = 0x04000;
+constexpr uint32_t kBtnA = 0x08000;
+constexpr uint32_t kBtnCustomReadyItem = 0x01000000;
+constexpr uint32_t kBtnCustomItemRow = 0x02000000;
+constexpr uint32_t kBtnCustomSword = 0x04000000;
+constexpr uint32_t kBtnCustomPrevItem = 0x08000000;
+
+constexpr uint8_t kItemNone = 0xFF;
+constexpr int kHoldThresholdFrames = 10;
+
+struct RowEntry {
+    uint8_t slot;
+    uint8_t item;
+};
+
+// The row: every slot whose item isn't ITEM_NONE and that `include` accepts, in slot order.
+std::vector<RowEntry> BuildRow(const uint8_t* slotItems, size_t count,
+                               const std::function<bool(uint8_t slot, uint8_t item)>& include);
+
+// Where the row opens: on currentSlot, else on the nearest slot (a tie goes to the lower one); -1 for an empty row.
+int OpenIndex(const std::vector<RowEntry>& row, uint8_t currentSlot);
+
+// One step along the row, clamped at its ends (no wrap).
+int StepIndex(int index, int delta, int size);
+
+enum class HoldEvent { None, Tap, Open, Pick };
+
+// A button that is tapped (released before `threshold` frames) or held (Open once at `threshold`, Pick on release).
+struct HoldTracker {
+    int frames = 0;
+    bool open = false;
+    HoldEvent Update(bool held, int threshold);
+};
+
+// Gameplay input as the game should see it: sword -> B, ready item -> C-Left, D-pad Right -> C-Up. Cancel's B,
+// D-pad Up (the tracker's), the pad's own C bits and the row/previous bits are dropped.
+uint32_t TranslateGameplayButtons(uint32_t buttons);
+
+// When cancel's N64 B may reach the game: only to back out of something.
+struct CancelContext {
+    bool holdingItem;
+    bool aiming;
+    bool firstPerson;
+    bool onDekuFlower;
+    bool formSpecialState;
+    bool ocarinaOut;
+};
+bool PassCancel(const CancelContext& c);
+
+} // namespace ModernControls

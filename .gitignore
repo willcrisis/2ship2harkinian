@@ -73,4 +73,5 @@ _packages/
 /clang-format.exe
 
 build/
-.cache
+.cache/build-logic-test
+.superpowers/
