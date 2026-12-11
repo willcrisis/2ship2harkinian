@@ -16,9 +16,9 @@ int16_t OTRGetRectDimensionFromRightEdge(float v);
 // square, the pause menu's equipped-item outline, around the chosen one. Drawn with the game's own textures on the overlay display
 // list, so it scales with the HUD like the C-buttons do.
 
-static constexpr s16 kIconSize = 24;
+static constexpr s16 kIconSize = 20;
 static constexpr s16 kChosenSize = 30; // 1.25x
-static constexpr s16 kSpacing = 30;
+static constexpr s16 kSpacing = 28;
 static constexpr s16 kCenterX = SCREEN_WIDTH / 2;
 static constexpr s16 kCenterY = SCREEN_HEIGHT / 2;
 static constexpr int kVisible = 9;        // icons shown around the chosen one
@@ -37,7 +37,8 @@ static void DarkenScreen(PlayState* play) {
     Gfx_SetupDL39_Overlay(play->state.gfxCtx); // back to the HUD's textured drawing
 }
 
-static void DrawIcon(PlayState* play, uint8_t item, s16 centerX, s16 size, u8 alpha) {
+// The chosen icon in its own colours; the others smaller and dimmed.
+static void DrawIcon(PlayState* play, uint8_t item, s16 centerX, s16 size, u8 shade) {
     if (item >= ARRAY_COUNT(gItemIcons)) {
         return;
     }
@@ -47,7 +48,7 @@ static void DrawIcon(PlayState* play, uint8_t item, s16 centerX, s16 size, u8 al
 
     OPEN_DISPS(play->state.gfxCtx);
     gDPPipeSync(OVERLAY_DISP++);
-    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, alpha);
+    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, shade, shade, shade, 255);
     gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
     gDPLoadTextureBlock(OVERLAY_DISP++, gItemIcons[item], G_IM_FMT_RGBA, G_IM_SIZ_32b, ICON_ITEM_TEX_WIDTH,
                         ICON_ITEM_TEX_HEIGHT, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK,
@@ -82,6 +83,7 @@ extern "C" void ModernControlsHud_Draw(PlayState* play) {
         return;
     }
     DarkenScreen(play);
+    DrawCursor(play); // behind the icons: the square's translucent middle must not dim the chosen one
 
     const auto& entries = *row.entries;
     int first = std::max(0, row.index - kVisible / 2);
@@ -90,7 +92,6 @@ extern "C" void ModernControlsHud_Draw(PlayState* play) {
     for (int i = first; i <= last; i++) {
         s16 x = kCenterX + (i - row.index) * kSpacing;
         bool chosen = i == row.index;
-        DrawIcon(play, entries[i].item, x, chosen ? kChosenSize : kIconSize, chosen ? 255 : 160);
+        DrawIcon(play, entries[i].item, x, chosen ? kChosenSize : kIconSize, chosen ? 255 : 130);
     }
-    DrawCursor(play);
 }

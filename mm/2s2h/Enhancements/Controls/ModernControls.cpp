@@ -3,6 +3,7 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <libultraship/libultraship.h>
 #include <algorithm>
+#include <spdlog/spdlog.h>
 #include <string>
 #include "2s2h/BenPort.h"
 #include "2s2h/GameInteractor/GameInteractor.h"
@@ -327,8 +328,12 @@ static void OnGameStateMainStart() {
         if (!sRowIsMasks && !(in->cur.button & BTN_CUSTOM_ITEM_ROW)) {
             PickRow();
         }
-    } else if (allowed && !ReadyItemLocked() && (in->press.button & BTN_CUSTOM_ITEM_ROW)) {
-        OpenRow(false);
+    } else if (in->press.button & BTN_CUSTOM_ITEM_ROW) {
+        SPDLOG_INFO("Modern Controls: item row button pressed (free play: {}, bottle out: {})", allowed,
+                    ReadyItemLocked());
+        if (allowed && !ReadyItemLocked()) {
+            OpenRow(false);
+        }
     }
 
     if (!allowed && !sRowOpen) {
@@ -379,16 +384,24 @@ void RegisterModernControls() {
             *should = false;
         }
     });
-    // Pause menu, Item page: nothing goes to the D-pad (its slots are fixed or Tatl's), and the ocarina and the Lens
-    // of Truth, which have their own D-pad buttons, never become the ready item. Masks may still go to the D-pad.
+    // Pause menu: on the Item page nothing goes to the D-pad (its slots are fixed or Tatl's), and the ocarina and the
+    // Lens of Truth, which have their own D-pad buttons, never become the ready item; on the Mask page masks go to
+    // D-pad Up only.
     COND_VB_SHOULD(VB_KALEIDO_EQUIP_ITEM_TO_BUTTON, CVAR, {
         va_arg(args, int); // cursorSlot
         u16 cursorItem = va_arg(args, int);
         PauseContext* pauseCtx = &gPlayState->pauseCtx;
+        bool toDpad = pauseCtx->equipTargetCBtn >= PAUSE_EQUIP_D_RIGHT && pauseCtx->equipTargetCBtn <= PAUSE_EQUIP_D_UP;
+        if (pauseCtx->pageIndex == PAUSE_MASK) { // masks go to the mask slot (D-pad Up) only
+            if (toDpad && pauseCtx->equipTargetCBtn != PAUSE_EQUIP_D_UP) {
+                Audio_PlaySfx(NA_SE_SY_ERROR);
+                *should = false;
+            }
+            return;
+        }
         if (pauseCtx->pageIndex != PAUSE_ITEM) {
             return;
         }
-        bool toDpad = pauseCtx->equipTargetCBtn >= PAUSE_EQUIP_D_RIGHT && pauseCtx->equipTargetCBtn <= PAUSE_EQUIP_D_UP;
         bool fixedItem = cursorItem == ITEM_OCARINA_OF_TIME || cursorItem == ITEM_LENS_OF_TRUTH;
         if (toDpad || fixedItem) {
             Audio_PlaySfx(NA_SE_SY_ERROR);

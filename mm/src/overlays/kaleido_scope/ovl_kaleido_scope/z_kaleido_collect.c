@@ -5,6 +5,7 @@
  */
 
 #include "z_kaleido_scope.h"
+#include "2s2h/Enhancements/Controls/ModernControls.h"
 #include "interface/parameter_static/parameter_static.h"
 #include "archives/icon_item_static/icon_item_static_yar.h"
 
@@ -393,7 +394,7 @@ void KaleidoScope_DrawQuestStatus(PlayState* play) {
                     gSPVertex(POLY_OPA_DISP++, &pauseCtx->questVtx[j], 4, 0);
 
                     POLY_OPA_DISP = Gfx_DrawTexQuadIA8(
-                        POLY_OPA_DISP, sOcarinaButtonTextures[sQuestSongPlayedOcarinaButtons[i]], 16, 16, 0);
+                        POLY_OPA_DISP, (TexturePtr)ModernControls_OcarinaNoteTexture(sQuestSongPlayedOcarinaButtons[i], sOcarinaButtonTextures[sQuestSongPlayedOcarinaButtons[i]]), 16, 16, 0);
                 }
             }
         } else if (IS_PAUSE_MAIN_STATE_SONG_PROMPT(pauseCtx) ||
@@ -428,7 +429,7 @@ void KaleidoScope_DrawQuestStatus(PlayState* play) {
                 gSPVertex(POLY_OPA_DISP++, &pauseCtx->questVtx[j], 4, 0);
 
                 POLY_OPA_DISP = Gfx_DrawTexQuadIA8(
-                    POLY_OPA_DISP, sOcarinaButtonTextures[gOcarinaSongButtons[sp1C8].buttonIndex[k]], 16, 16, 0);
+                    POLY_OPA_DISP, (TexturePtr)ModernControls_OcarinaNoteTexture(gOcarinaSongButtons[sp1C8].buttonIndex[k], sOcarinaButtonTextures[gOcarinaSongButtons[sp1C8].buttonIndex[k]]), 16, 16, 0);
             }
 
             if (pauseCtx->mainState != PAUSE_MAIN_STATE_IDLE_CURSOR_ON_SONG) {
@@ -478,7 +479,7 @@ void KaleidoScope_DrawQuestStatus(PlayState* play) {
                     gSPVertex(POLY_OPA_DISP++, &pauseCtx->questVtx[j], 4, 0);
 
                     POLY_OPA_DISP = Gfx_DrawTexQuadIA8(
-                        POLY_OPA_DISP, sOcarinaButtonTextures[sQuestSongPlayedOcarinaButtons[k]], 16, 16, 0);
+                        POLY_OPA_DISP, (TexturePtr)ModernControls_OcarinaNoteTexture(sQuestSongPlayedOcarinaButtons[k], sOcarinaButtonTextures[sQuestSongPlayedOcarinaButtons[k]]), 16, 16, 0);
                 }
 
                 if (pauseCtx->mainState == PAUSE_MAIN_STATE_SONG_PROMPT_INIT) {

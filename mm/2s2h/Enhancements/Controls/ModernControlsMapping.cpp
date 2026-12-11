@@ -5,6 +5,7 @@
 #include <libultraship/libultraship.h>
 #include <ship/controller/controldevice/controller/mapping/sdl/SDLAxisDirectionToButtonMapping.h>
 #include <ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h>
+#include <spdlog/spdlog.h>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -109,6 +110,8 @@ void ModernControlsMapping_Apply() {
     int west = labels ? SDL_CONTROLLER_BUTTON_Y : SDL_CONTROLLER_BUTTON_X;
     int north = labels ? SDL_CONTROLLER_BUTTON_X : SDL_CONTROLLER_BUTTON_Y;
     int confirm = nintendo ? east : south;
+    SPDLOG_INFO("Modern Controls: writing the {} layout (button labels: {})", nintendo ? "Switch" : "Xbox/PlayStation",
+                labels);
     int cancel = nintendo ? south : east;
 
     struct ButtonRow {

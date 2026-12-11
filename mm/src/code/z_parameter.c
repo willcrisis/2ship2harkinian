@@ -6530,6 +6530,46 @@ void Interface_DrawBButtonIcons(PlayState* play) {
 /**
  * Draws the icons and ammo for each of the C buttons
  */
+// #region 2S2H [Modern Controls] The ready item (C-Left) at the far right of the buttons, where C-Right was, inside the
+// pause menu's equipped-item square, with its ammo
+void ModernControls_DrawReadyItem(PlayState* play) {
+    InterfaceContext* interfaceCtx = &play->interfaceCtx;
+    s16 alpha = interfaceCtx->cLeftAlpha;
+    s16 size = 30;
+    s16 left = sBCButtonXPositions[EQUIP_SLOT_C_RIGHT] + (27 - size) / 2 /* a C button is 27 wide */;
+    s16 top = sBCButtonYPositions[EQUIP_SLOT_C_RIGHT] + (27 - size) / 2 /* a C button is 27 wide */;
+    u8 cRightItem = BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_C_RIGHT);
+    TexturePtr cRightIcon = interfaceCtx->iconItemSegment[EQUIP_SLOT_C_RIGHT];
+
+    if (BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_C_LEFT) >= ITEM_F0) {
+        return;
+    }
+    OPEN_DISPS(play->state.gfxCtx);
+    gDPPipeSync(OVERLAY_DISP++);
+    gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
+    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, alpha);
+    gDPLoadTextureBlock(OVERLAY_DISP++, gEquippedItemOutlineTex, G_IM_FMT_IA, G_IM_SIZ_8b, 32, 32, 0,
+                        G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
+                        G_TX_NOLOD);
+    gSPTextureRectangle(OVERLAY_DISP++, left << 2, top << 2, (left + size) << 2, (top + size) << 2, G_TX_RENDERTILE, 0,
+                        0, (32 << 10) / size, (32 << 10) / size);
+
+    // The icon and the ammo, drawn as C-Right's (its place) with C-Left's item, then C-Right given back
+    BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_C_RIGHT) = BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_C_LEFT);
+    gDPPipeSync(OVERLAY_DISP++);
+    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, alpha);
+    gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
+    Interface_DrawItemIconTexture(play, interfaceCtx->iconItemSegment[EQUIP_SLOT_C_LEFT], EQUIP_SLOT_C_RIGHT);
+    gDPPipeSync(OVERLAY_DISP++);
+    gDPSetCombineLERP(OVERLAY_DISP++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0, PRIMITIVE,
+                      ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0);
+    Interface_DrawAmmoCount(play, EQUIP_SLOT_C_RIGHT, alpha);
+    BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_C_RIGHT) = cRightItem;
+    interfaceCtx->iconItemSegment[EQUIP_SLOT_C_RIGHT] = cRightIcon;
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+// #endregion
+
 void Interface_DrawCButtonIcons(PlayState* play) {
     InterfaceContext* interfaceCtx = &play->interfaceCtx;
 
@@ -9363,11 +9403,17 @@ void Interface_Draw(PlayState* play) {
         Gfx_SetupDL39_Overlay(play->state.gfxCtx);
 
         // #region 2S2H [Modern Controls] Only C-Left (the ready item) is shown
+        s16 modernSavedCLeftAlpha = interfaceCtx->cLeftAlpha;
         s16 modernSavedCDownAlpha = interfaceCtx->cDownAlpha;
         s16 modernSavedCRightAlpha = interfaceCtx->cRightAlpha;
+        s16 modernSavedStartAlpha = interfaceCtx->startAlpha;
         if (ModernControls_IsOn()) {
+            // C-Left (the ready item) is drawn by ModernControls_DrawReadyItem below, in a square of its own; Start's
+            // "Return" in the pause menu doubles cancel's
+            interfaceCtx->cLeftAlpha = 0;
             interfaceCtx->cDownAlpha = 0;
             interfaceCtx->cRightAlpha = 0;
+            interfaceCtx->startAlpha = 0;
         }
         // #endregion
 
@@ -9379,8 +9425,13 @@ void Interface_Draw(PlayState* play) {
         Interface_DrawCButtonIcons(play);
 
         // #region 2S2H [Modern Controls]
+        interfaceCtx->cLeftAlpha = modernSavedCLeftAlpha;
         interfaceCtx->cDownAlpha = modernSavedCDownAlpha;
         interfaceCtx->cRightAlpha = modernSavedCRightAlpha;
+        interfaceCtx->startAlpha = modernSavedStartAlpha;
+        if (ModernControls_IsOn()) {
+            ModernControls_DrawReadyItem(play);
+        }
         // #endregion
 
         // #region 2S2H [Dpad]
