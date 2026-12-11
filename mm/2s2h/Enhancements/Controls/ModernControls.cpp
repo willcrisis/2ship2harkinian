@@ -199,7 +199,7 @@ static bool UsableByForm(uint8_t item) {
 
 static std::vector<RowEntry> BuildItemRow() {
     return BuildRow(gSaveContext.save.saveInfo.inventory.items, SLOT_BOTTLE_6 + 1, [](uint8_t slot, uint8_t item) {
-        return slot != SLOT_OCARINA && UsableByForm(item);
+        return slot != SLOT_OCARINA && slot != SLOT_LENS_OF_TRUTH && UsableByForm(item); // both are on the D-pad
     });
 }
 
