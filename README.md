@@ -11,6 +11,8 @@
 > on D-pad Left, the Lens of Truth on D-pad Down, Tatl on D-pad Right, and button icons that match an Xbox,
 > PlayStation or Switch controller. The code lives in `mm/2s2h/Enhancements/Controls/`.
 >
+> **Download:** [latest release](https://github.com/willcrisis/2ship2harkinian/releases/latest) (Windows, macOS, Linux).
+>
 > This mod was written with AI assistance (Claude), designed and play-tested by a person. The button icons are
 > drawn by a script, `tools/make_modern_controls_icons.py`. Build it as described below; you need your own copy of
 > the game.
@@ -28,7 +30,7 @@ If you're having any trouble after reading through this `README`, feel free ask 
 ### 1. Verify your ROM dump
 You can verify you have dumped a supported copy of the game by using the compatibility checker at https://2ship.equipment/. If you'd prefer to manually validate your ROM dump, you can cross-reference its `sha1` hash with the hashes [here](docs/supportedHashes.json).
 
-### 2. Download 2 Ship 2 Harkinian from [Releases](https://github.com/2ship2harkinian/2ship2harkinian/releases)
+### 2. Download 2 Ship 2 Harkinian with Modern Controls from [Releases](https://github.com/willcrisis/2ship2harkinian/releases/latest)
 
 ### 3. Launch the Game!
 #### Windows
