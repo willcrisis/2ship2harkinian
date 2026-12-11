@@ -16,6 +16,7 @@ extern "C" {
 void Player_UseItem(PlayState* play, Player* player, ItemId item);
 s32 Player_UpperAction_7(Player* thisx, PlayState* play);
 s32 Player_UpperAction_8(Player* thisx, PlayState* play);
+void Player_DetachHeldActor(PlayState* play, Player* thisx);
 }
 
 #define CVAR CVarGetInteger(CVAR_MODERN_CONTROLS, 0)
@@ -37,6 +38,7 @@ static const char* const sDependencies[] = {
     "gEnhancements.Camera.FreeLook.Enable",
     "gEnhancements.Camera.FirstPerson.RightStickEnabled",
     "gEnhancements.Playback.CustomizeOcarinaControls",
+    "gEnhancements.Playback.NoDropOcarinaInput", // notes play on the first frame of a press
 };
 
 static std::string SavedName(const char* cvar) {
@@ -121,9 +123,23 @@ void ModernControls_EquipReadySlot(uint8_t slot) {
 
 static bool sInjectDpadUp = false; // a tap of D-pad Up: one press of the mask slot, given to the next input
 
-static bool PlayerHoldsUsableItem(Player* player) {
-    return player->heldItemAction != PLAYER_IA_NONE && player->heldItemId != ITEM_NONE &&
-           !(player->heldItemAction >= PLAYER_IA_SWORD_KOKIRI && player->heldItemAction <= PLAYER_IA_SWORD_TWO_HANDED);
+// An item or the drawn sword and shield in hand (put away by cancel, with no swing).
+static bool PlayerHoldsSomething(Player* player) {
+    return player->heldItemAction != PLAYER_IA_NONE && player->heldItemId != ITEM_NONE;
+}
+
+// A lit bomb or bombchu in hand goes back to the inventory: the actor is removed before it explodes and the ammo
+// it took is given back.
+static bool PutBackHeldExplosive(Player* player) {
+    PlayerExplosive explosive = Player_GetExplosiveHeld(player);
+    if (player->heldActor == NULL ||
+        (explosive != PLAYER_EXPLOSIVE_BOMB && explosive != PLAYER_EXPLOSIVE_BOMBCHU)) {
+        return false;
+    }
+    Actor_Kill(player->heldActor);
+    Player_DetachHeldActor(gPlayState, player);
+    Inventory_ChangeAmmo(explosive == PLAYER_EXPLOSIVE_BOMB ? ITEM_BOMB : ITEM_BOMBCHU, 1);
+    return true;
 }
 
 static bool PlayerAiming(Player* player) { // as ActiveItemOnB.cpp: aiming box, or a first-person item drawn or firing
@@ -154,14 +170,21 @@ static void OnPassPlayerInputs(Input* input) {
     if (player == NULL || !(cancelPressed || cancelHeld)) {
         return;
     }
+    // Human form only: the other forms' B is their own move, which cancel never starts.
+    bool human = player->transformation == PLAYER_FORM_HUMAN;
+    if (cancelPressed && human && PutBackHeldExplosive(player)) {
+        return;
+    }
+    if (cancelPressed && human && (PlayerAiming(player) || PlayerHoldsSomething(player))) {
+        // The game's own B would swing the sword on the way out of the bow or hookshot; this only puts away.
+        Player_UseItem(gPlayState, player, ITEM_NONE);
+        return;
+    }
     CancelContext c{};
-    c.aiming = PlayerAiming(player);
     c.firstPerson = player->unk_AA5 == PLAYER_UNKAA5_1 || player->unk_AA5 == PLAYER_UNKAA5_2;
     if (PassCancel(c)) {
         input->cur.button |= cancelHeld;
         input->press.button |= cancelPressed;
-    } else if (cancelPressed && PlayerHoldsUsableItem(player)) {
-        Player_UseItem(gPlayState, player, ITEM_NONE); // put it away, no swing
     }
 }
 
@@ -260,9 +283,11 @@ static void StepRow(const Input* in) {
     } else if (in->press.button & BTN_DRIGHT) {
         delta = 1;
     }
-    bool pushed = in->cur.right_stick_x <= -40 || in->cur.right_stick_x >= 40; // edge-triggered, half deflection
+    // Either stick, edge-triggered past half deflection.
+    s8 stickX = (in->cur.right_stick_x <= -40 || in->cur.right_stick_x >= 40) ? in->cur.right_stick_x : in->cur.stick_x;
+    bool pushed = stickX <= -40 || stickX >= 40;
     if (delta == 0 && pushed && !sStickWasPushed) {
-        delta = in->cur.right_stick_x < 0 ? -1 : 1;
+        delta = stickX < 0 ? -1 : 1;
     }
     sStickWasPushed = pushed;
     int next = StepIndex(sRowIndex, delta, (int)sRow.size());
@@ -289,6 +314,14 @@ static void OnGameStateMainStart() {
     }
     Input* in = CONTROLLER1(&gPlayState->state);
     bool allowed = GameplayAllowsRow();
+
+    // In the pause menu ZR equips what the cursor is on: an item as the ready item (C-Left), a mask to the mask slot.
+    PauseContext* pauseCtx = &gPlayState->pauseCtx;
+    if (IS_PAUSED(pauseCtx) && pauseCtx->state == PAUSE_STATE_MAIN && (in->press.button & BTN_CUSTOM_READY_ITEM)) {
+        u32 equipButton = pauseCtx->pageIndex == PAUSE_ITEM ? BTN_CLEFT : pauseCtx->pageIndex == PAUSE_MASK ? BTN_DUP : 0;
+        in->press.button |= equipButton;
+        in->cur.button |= equipButton;
+    }
 
     if (sRowOpen) {
         // Start, or anything that takes the game away from free play, closes the row without a pick.

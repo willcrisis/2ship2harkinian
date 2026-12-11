@@ -9362,13 +9362,14 @@ void Interface_Draw(PlayState* play) {
         }
         // #endregion
 
-        Interface_DrawAButton(play);
-
-        // #region 2S2H [Modern Controls] The open item or mask row
+        // #region 2S2H [Modern Controls] The open item or mask row, before the A button: that draw clips everything
+        // after it to the A button's own box
         if (ModernControls_IsOn()) {
             ModernControlsHud_Draw(play);
         }
         // #endregion
+
+        Interface_DrawAButton(play);
 
         Interface_DrawPauseMenuEquippingIcons(play);
 
