@@ -6,6 +6,7 @@
 #include "DeveloperTools/SaveEditor.h"
 #include "DeveloperTools/CollisionViewer.h"
 #include "2s2h/Enhancements/Enhancements.h"
+#include "2s2h/Enhancements/Controls/ModernControls.h"
 #include "2s2h/Enhancements/GfxPatcher/AuthenticGfxPatches.h"
 #include "2s2h/PresetManager/PresetManager.h"
 #include "HudEditor.h"
@@ -1125,6 +1126,17 @@ void BenMenu::AddEnhancements() {
     AddWidget(path, "Faster Hookshot", WIDGET_CVAR_CHECKBOX)
         .CVar("gEnhancements.Player.FasterHookshot")
         .Options(CheckboxOptions().Tooltip("Speeds up the time it takes for the Hookshot to fire and retract."));
+    AddWidget(path, "Modern Controls (remake-style)", WIDGET_CVAR_CHECKBOX)
+        .CVar("gEnhancements.Controls.ModernLayout")
+        .Options(CheckboxOptions().Tooltip(
+            "One ready item on ZR, chosen from an item row while R is held; masks on D-pad Up (tap to wear, hold for "
+            "a mask row); the game pauses while a row is open. Sets a modern controller layout and turns on Dpad "
+            "Equips, Free Look, right stick aiming and custom ocarina controls. Turning it off restores them and "
+            "your previous button mapping."));
+    AddWidget(path, "Reapply Modern Controls for This Controller", WIDGET_BUTTON)
+        .Callback([](WidgetInfo& info) { ModernControlsMapping_Apply(); })
+        .Options(ButtonOptions().Tooltip("With Modern Controls on, rewrites the button mapping for the controller "
+                                         "connected now (Switch or Xbox/PlayStation layout)."));
     AddWidget(path, "Dpad Equips", WIDGET_CVAR_CHECKBOX)
         .CVar("gEnhancements.Dpad.DpadEquips")
         .Options(CheckboxOptions().Tooltip("Allows you to equip items to your D-pad."));

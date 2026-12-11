@@ -52,6 +52,10 @@ void BenInputEditorWindow::InitElement() {
     addButtonName(BTN_CUSTOM_OCARINA_DISABLE_SONGS, "Disable Song Detection");
     addButtonName(BTN_CUSTOM_OCARINA_PITCH_UP, "Pitch Up");
     addButtonName(BTN_CUSTOM_OCARINA_PITCH_DOWN, "Pitch Down");
+    addButtonName(BTN_CUSTOM_READY_ITEM, "Ready Item");
+    addButtonName(BTN_CUSTOM_ITEM_ROW, "Item Row");
+    addButtonName(BTN_CUSTOM_SWORD, "Sword");
+    addButtonName(BTN_CUSTOM_PREV_ITEM, "Previous Item");
     addButtonName(0, "None");
 }
 
@@ -1410,6 +1414,14 @@ void BenInputEditorWindow::DrawPortTabContents(uint8_t portIndex) {
                            "but otherwise have no use on their own.");
         DrawButtonLine("M1", portIndex, BTN_CUSTOM_MODIFIER1);
         DrawButtonLine("M2", portIndex, BTN_CUSTOM_MODIFIER2);
+    }
+
+    if (CVarGetInteger("gEnhancements.Controls.ModernLayout", 0) &&
+        ImGui::CollapsingHeader("Modern Controls", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
+        DrawButtonLine("Ready Item", portIndex, BTN_CUSTOM_READY_ITEM);
+        DrawButtonLine("Item Row", portIndex, BTN_CUSTOM_ITEM_ROW);
+        DrawButtonLine("Sword", portIndex, BTN_CUSTOM_SWORD);
+        DrawButtonLine("Prev Item", portIndex, BTN_CUSTOM_PREV_ITEM);
     }
 
     if (ImGui::CollapsingHeader("Analog Stick", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {

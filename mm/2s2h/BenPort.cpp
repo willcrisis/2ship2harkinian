@@ -166,6 +166,10 @@ OTRGlobals::OTRGlobals() {
         BTN_CUSTOM_OCARINA_DISABLE_SONGS,
         BTN_CUSTOM_OCARINA_PITCH_UP,
         BTN_CUSTOM_OCARINA_PITCH_DOWN,
+        BTN_CUSTOM_READY_ITEM,
+        BTN_CUSTOM_ITEM_ROW,
+        BTN_CUSTOM_SWORD,
+        BTN_CUSTOM_PREV_ITEM,
     }));
     context->InitControlDeck(controlDeck);
     context->InitResourceManager({ portArchivePath }, {}, 3, true);
