@@ -3,6 +3,18 @@
 
 # 2 Ship 2 Harkinian
 
+> **This is an unofficial fork with a Modern Controls mod.** It is not affiliated with or endorsed by HarbourMasters.
+> For the official port, go to [HarbourMasters/2ship2harkinian](https://github.com/HarbourMasters/2ship2harkinian).
+>
+> **Modern Controls** (Enhancements > Gameplay) gives Majora's Mask a modern controller layout inspired by
+> recent Zelda remakes: one ready item on ZR chosen from an item row (hold R), a mask row on D-pad Up, the ocarina
+> on D-pad Left, the Lens of Truth on D-pad Down, Tatl on D-pad Right, and button icons that match an Xbox,
+> PlayStation or Switch controller. The code lives in `mm/2s2h/Enhancements/Controls/`.
+>
+> This mod was written with AI assistance (Claude), designed and play-tested by a person. The button icons are
+> drawn by a script, `tools/make_modern_controls_icons.py`. Build it as described below; you need your own copy of
+> the game.
+
 ## Discord
 
 Official Discord: https://discord.com/invite/sxrPyuh697
