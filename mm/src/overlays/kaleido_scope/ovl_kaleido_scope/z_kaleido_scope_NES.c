@@ -15,6 +15,7 @@
 #include "interface/icon_item_jpn_static/icon_item_jpn_static.h"
 #include "interface/icon_item_vtx_static/icon_item_vtx_static.h"
 #include "BenPort.h"
+#include "2s2h/Enhancements/Controls/ModernControls.h"
 #include <libultraship/bridge/gfxdebuggerbridge.h>
 #include "archives/item_name_static/item_name_static.h"
 #include "archives/map_name_static/map_name_static.h"
@@ -1089,6 +1090,46 @@ TexturePtr D_8082B9A8[] = {
     gPauseToMasksENGTex,
     gPauseToSelectItemENGTex,
 };
+// #region 2S2H [Modern Controls] The pause menu's button icons show the connected controller's buttons: each icon is
+// drawn as a square centred in the quad the game's own icon used (vertex slots 28-31, which the panel leaves free)
+static void ModernControls_DrawPauseIcon(PlayState* play, Vtx* quad, s32 glyph, s32 highlighted) {
+    Vtx* v = GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * 4);
+    s16 width = quad[1].v.ob[0] - quad[0].v.ob[0];
+    s16 height = quad[0].v.ob[1] - quad[2].v.ob[1];
+    s16 side = MIN(width, height);
+    s16 left = quad[0].v.ob[0] + (width - side) / 2;
+    s16 top = quad[0].v.ob[1] - (height - side) / 2;
+    u8 r, g, b;
+    s32 i;
+
+    for (i = 0; i < 4; i++) {
+        v[i] = quad[i];
+        v[i].v.ob[0] = left + ((i & 1) ? side : 0);
+        v[i].v.ob[1] = top - ((i & 2) ? side : 0);
+        v[i].v.tc[0] = (i & 1) ? (16 << 5) : 0;
+        v[i].v.tc[1] = (i & 2) ? (16 << 5) : 0;
+    }
+    ModernControls_GlyphColor(glyph, &r, &g, &b);
+    if (highlighted) { // the page arrows' own highlight while the cursor is on them
+        r = 150;
+        g = 140;
+        b = 90;
+    }
+
+    OPEN_DISPS(play->state.gfxCtx);
+    gDPPipeSync(POLY_OPA_DISP++);
+    gDPSetCombineMode(POLY_OPA_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
+    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, r, g, b, play->pauseCtx.alpha);
+    gDPLoadTextureBlock(POLY_OPA_DISP++, ModernControls_GlyphTexture(glyph), G_IM_FMT_IA, G_IM_SIZ_8b, 16, 16, 0,
+                        G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
+                        G_TX_NOLOD);
+    gSPVertex(POLY_OPA_DISP++, v, 4, 28);
+    gSP1Quadrangle(POLY_OPA_DISP++, 28, 30, 31, 29, 0);
+    gDPPipeSync(POLY_OPA_DISP++);
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+// #endregion
+
 void KaleidoScope_DrawInfoPanel(PlayState* play) {
     static s16 sPauseZRCursorColorTargets[][4] = {
         { 180, 210, 255, 220 },
@@ -1257,14 +1298,24 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 150, 140, 90, sPauseZRCursorAlpha);
     }
 
-    gSPDisplayList(POLY_OPA_DISP++, gZButtonIconDL);
+    if (ModernControls_IsOn()) { // 2S2H [Modern Controls] page left: N64 Z, now ZL
+        ModernControls_DrawPauseIcon(play, &pauseCtx->infoPanelVtx[8], ModernControls_TextButtonGlyph(0xB5, 0),
+                                     pauseCtx->cursorSpecialPos == PAUSE_CURSOR_PAGE_LEFT);
+    } else {
+        gSPDisplayList(POLY_OPA_DISP++, gZButtonIconDL);
+    }
 
     if ((pauseCtx->cursorSpecialPos == PAUSE_CURSOR_PAGE_RIGHT) &&
         (!pauseCtx->mainState || (pauseCtx->mainState == PAUSE_MAIN_STATE_UNK))) {
         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 150, 140, 90, sPauseZRCursorAlpha);
     }
 
-    gSPDisplayList(POLY_OPA_DISP++, gRButtonIconDL);
+    if (ModernControls_IsOn()) { // 2S2H [Modern Controls] page right: N64 R, now L
+        ModernControls_DrawPauseIcon(play, &pauseCtx->infoPanelVtx[12], ModernControls_TextButtonGlyph(0xB4, 0),
+                                     pauseCtx->cursorSpecialPos == PAUSE_CURSOR_PAGE_RIGHT);
+    } else {
+        gSPDisplayList(POLY_OPA_DISP++, gRButtonIconDL);
+    }
 
     if (pauseCtx->cursorSpecialPos != 0) {
         j = (pauseCtx->cursorSpecialPos * 4) - 32;
@@ -1346,7 +1397,12 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
             // #region 2S2H - fixed vtx size for correct texture size
             pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = 64 * (1 << 5);
 
-            gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+            if (ModernControls_IsOn()) { // 2S2H [Modern Controls] confirm
+                ModernControls_DrawPauseIcon(play, &pauseCtx->infoPanelVtx[16], ModernControls_TextButtonGlyph(0xB0, 0),
+                                             false);
+            } else {
+                gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+            }
             gDPPipeSync(POLY_OPA_DISP++);
             gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
 
@@ -1392,7 +1448,12 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
 
             pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = 64 * (1 << 5);
 
-            gSPDisplayList(POLY_OPA_DISP++, gCButtonIconsDL);
+            if (ModernControls_IsOn()) { // 2S2H [Modern Controls] equip: ZR
+                ModernControls_DrawPauseIcon(play, &pauseCtx->infoPanelVtx[16], ModernControls_TextButtonGlyph(0xB2, 0),
+                                             false);
+            } else {
+                gSPDisplayList(POLY_OPA_DISP++, gCButtonIconsDL);
+            }
 
             gDPPipeSync(POLY_OPA_DISP++);
             gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
@@ -1419,7 +1480,12 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
 
                 pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = 96 * (1 << 5);
 
+                if (ModernControls_IsOn()) { // 2S2H [Modern Controls] confirm
+                ModernControls_DrawPauseIcon(play, &pauseCtx->infoPanelVtx[16], ModernControls_TextButtonGlyph(0xB0, 0),
+                                             false);
+            } else {
                 gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+            }
 
                 gDPPipeSync(POLY_OPA_DISP++);
                 gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
@@ -1444,7 +1510,12 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
 
             pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = 96 * (1 << 5);
 
-            gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+            if (ModernControls_IsOn()) { // 2S2H [Modern Controls] confirm
+                ModernControls_DrawPauseIcon(play, &pauseCtx->infoPanelVtx[16], ModernControls_TextButtonGlyph(0xB0, 0),
+                                             false);
+            } else {
+                gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+            }
 
             gDPPipeSync(POLY_OPA_DISP++);
             gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
