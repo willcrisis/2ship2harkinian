@@ -7,6 +7,16 @@
 #include "2s2h/GameInteractor/GameInteractor.h"
 #include "2s2h/ShipInit.hpp"
 
+extern "C" {
+#include "z64.h"
+#include "functions.h"
+#include "macros.h"
+#include "variables.h"
+void Player_UseItem(PlayState* play, Player* player, ItemId item);
+s32 Player_UpperAction_7(Player* thisx, PlayState* play);
+s32 Player_UpperAction_8(Player* thisx, PlayState* play);
+}
+
 #define CVAR CVarGetInteger(CVAR_MODERN_CONTROLS, 0)
 #define CVAR_SAVED_DONE CVAR_MODERN_CONTROLS ".Saved.Done"
 
@@ -65,8 +75,258 @@ extern "C" int ModernControls_IsOn(void) {
     return CVAR;
 }
 
+// ---- The ready item (C-Left; Majora's shares C-button items across forms) ----
+
+static uint8_t sPrevReadySlot = SLOT_NONE;
+
+static uint8_t EquipItemForSlot(uint8_t slot) {
+    uint8_t item = gSaveContext.save.saveInfo.inventory.items[slot];
+    switch (item) { // as the pause menu equips magic arrows: the bow with that arrow
+        case ITEM_ARROW_FIRE:
+            return ITEM_BOW_FIRE;
+        case ITEM_ARROW_ICE:
+            return ITEM_BOW_ICE;
+        case ITEM_ARROW_LIGHT:
+            return ITEM_BOW_LIGHT;
+        default:
+            return item;
+    }
+}
+
+void ModernControls_EquipReadySlot(uint8_t slot) {
+    uint8_t current = C_SLOT_EQUIP(0, EQUIP_SLOT_C_LEFT);
+    if (slot == SLOT_NONE || gSaveContext.save.saveInfo.inventory.items[slot] == ITEM_NONE) {
+        return;
+    }
+    if (slot != current) {
+        sPrevReadySlot = current;
+    }
+    BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_C_LEFT) = EquipItemForSlot(slot);
+    C_SLOT_EQUIP(0, EQUIP_SLOT_C_LEFT) = slot;
+    Interface_LoadItemIcon(gPlayState, EQUIP_SLOT_C_LEFT);
+}
+
+// ---- Gameplay input ----
+
+static bool sInjectDpadUp = false; // a tap of D-pad Up: one press of the mask slot, given to the next input
+
+static bool PlayerHoldsUsableItem(Player* player) {
+    return player->heldItemAction != PLAYER_IA_NONE && player->heldItemId != ITEM_NONE &&
+           !(player->heldItemAction >= PLAYER_IA_SWORD_KOKIRI && player->heldItemAction <= PLAYER_IA_SWORD_TWO_HANDED);
+}
+
+static bool PlayerAiming(Player* player) { // as ActiveItemOnB.cpp: aiming box, or a first-person item drawn or firing
+    return player->unk_AA5 == PLAYER_UNKAA5_3 ||
+           (player->unk_AA5 == PLAYER_UNKAA5_0 &&
+            (player->upperActionFunc == Player_UpperAction_7 || player->upperActionFunc == Player_UpperAction_8));
+}
+
+static void OnPassPlayerInputs(Input* input) {
+    Player* player = GET_PLAYER(gPlayState);
+    uint32_t cancelPressed = input->press.button & BTN_B;
+    uint32_t cancelHeld = input->cur.button & BTN_B;
+
+    if ((input->press.button & BTN_CUSTOM_PREV_ITEM) && sPrevReadySlot != SLOT_NONE) {
+        ModernControls_EquipReadySlot(sPrevReadySlot);
+    }
+
+    input->cur.button = TranslateGameplayButtons(input->cur.button);
+    input->press.button = TranslateGameplayButtons(input->press.button);
+    input->rel.button = TranslateGameplayButtons(input->rel.button);
+
+    if (sInjectDpadUp) {
+        input->cur.button |= BTN_DUP;
+        input->press.button |= BTN_DUP;
+        sInjectDpadUp = false;
+    }
+
+    if (player == NULL || !(cancelPressed || cancelHeld)) {
+        return;
+    }
+    CancelContext c{};
+    c.aiming = PlayerAiming(player);
+    c.firstPerson = player->unk_AA5 == PLAYER_UNKAA5_1 || player->unk_AA5 == PLAYER_UNKAA5_2;
+    if (PassCancel(c)) {
+        input->cur.button |= cancelHeld;
+        input->press.button |= cancelPressed;
+    } else if (cancelPressed && PlayerHoldsUsableItem(player)) {
+        Player_UseItem(gPlayState, player, ITEM_NONE); // put it away, no swing
+    }
+}
+
+// ---- The rows ----
+
+static std::vector<RowEntry> sRow;
+static int sRowIndex = -1;
+static bool sRowOpen = false;
+static bool sRowIsMasks = false;
+static bool sFrozeGame = false;
+static bool sPrevFrameAdv = false;
+static HoldTracker sMaskButton;
+static bool sStickWasPushed = false;
+
+static bool GameplayAllowsRow() {
+    if (gPlayState == NULL || GET_PLAYER(gPlayState) == NULL) {
+        return false;
+    }
+    return !IS_PAUSED(&gPlayState->pauseCtx) && gPlayState->msgCtx.msgMode == MSGMODE_NONE &&
+           gPlayState->csCtx.state == CS_STATE_IDLE && gPlayState->gameOverCtx.state == GAMEOVER_INACTIVE &&
+           gPlayState->transitionTrigger == TRANS_TRIGGER_OFF &&
+           gSaveContext.buttonStatus[EQUIP_SLOT_C_LEFT] != BTN_DISABLED;
+}
+
+static bool UsableByForm(uint8_t item) {
+    uint8_t asEquipped = item;
+    return asEquipped < ARRAY_COUNT(gPlayerFormItemRestrictions[0]) &&
+           gPlayerFormItemRestrictions[GET_PLAYER_FORM][asEquipped];
+}
+
+static std::vector<RowEntry> BuildItemRow() {
+    return BuildRow(gSaveContext.save.saveInfo.inventory.items, SLOT_BOTTLE_6 + 1, [](uint8_t slot, uint8_t item) {
+        return slot != SLOT_OCARINA && UsableByForm(item);
+    });
+}
+
+static std::vector<RowEntry> BuildMaskRow() {
+    return BuildRow(gSaveContext.save.saveInfo.inventory.items, SLOT_MASK_FIERCE_DEITY + 1,
+                    [](uint8_t slot, uint8_t item) {
+                        return (slot == SLOT_LENS_OF_TRUTH || slot >= SLOT_MASK_POSTMAN) && UsableByForm(item);
+                    });
+}
+
+static void CloseRow() {
+    if (sFrozeGame && gPlayState != NULL) {
+        gPlayState->frameAdvCtx.enabled = sPrevFrameAdv;
+    }
+    sFrozeGame = false;
+    sRowOpen = false;
+    sRow.clear();
+    sRowIndex = -1;
+}
+
+static void OpenRow(bool masks) {
+    std::vector<RowEntry> row = masks ? BuildMaskRow() : BuildItemRow();
+    uint8_t current =
+        masks ? DPAD_SLOT_EQUIP(0, EQUIP_SLOT_D_UP) : C_SLOT_EQUIP(0, EQUIP_SLOT_C_LEFT);
+    int index = OpenIndex(row, current);
+    if (index < 0) {
+        return; // an empty row opens nowhere and freezes nothing
+    }
+    sRow = std::move(row);
+    sRowIndex = index;
+    sRowIsMasks = masks;
+    sRowOpen = true;
+    sPrevFrameAdv = gPlayState->frameAdvCtx.enabled;
+    gPlayState->frameAdvCtx.enabled = true; // Play_Update skips the world; drawing goes on
+    sFrozeGame = true;
+    Audio_PlaySfx(NA_SE_SY_DECIDE);
+}
+
+static void PickRow() {
+    if (sRowIndex >= 0 && sRowIndex < (int)sRow.size()) {
+        RowEntry e = sRow[sRowIndex];
+        if (sRowIsMasks) {
+            DPAD_BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_D_UP) = e.item;
+            DPAD_SLOT_EQUIP(0, EQUIP_SLOT_D_UP) = e.slot;
+            Interface_Dpad_LoadItemIcon(gPlayState, EQUIP_SLOT_D_UP);
+        } else {
+            ModernControls_EquipReadySlot(e.slot);
+        }
+    }
+    CloseRow();
+}
+
+static void StepRow(const Input* in) {
+    int delta = 0;
+    if (in->press.button & BTN_DLEFT) {
+        delta = -1;
+    } else if (in->press.button & BTN_DRIGHT) {
+        delta = 1;
+    }
+    bool pushed = in->cur.right_stick_x <= -40 || in->cur.right_stick_x >= 40; // edge-triggered, half deflection
+    if (delta == 0 && pushed && !sStickWasPushed) {
+        delta = in->cur.right_stick_x < 0 ? -1 : 1;
+    }
+    sStickWasPushed = pushed;
+    int next = StepIndex(sRowIndex, delta, (int)sRow.size());
+    if (next != sRowIndex) {
+        sRowIndex = next;
+        Audio_PlaySfx(NA_SE_SY_CURSOR);
+    }
+}
+
+static void ReserveOcarinaSlot() {
+    if (gSaveContext.save.saveInfo.inventory.items[SLOT_OCARINA] == ITEM_OCARINA_OF_TIME &&
+        DPAD_BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_D_LEFT) != ITEM_OCARINA_OF_TIME) {
+        DPAD_BUTTON_ITEM_EQUIP(0, EQUIP_SLOT_D_LEFT) = ITEM_OCARINA_OF_TIME;
+        DPAD_SLOT_EQUIP(0, EQUIP_SLOT_D_LEFT) = SLOT_OCARINA;
+        Interface_Dpad_LoadItemIcon(gPlayState, EQUIP_SLOT_D_LEFT);
+    }
+}
+
+static void OnGameStateUpdate() {
+    if (gPlayState == NULL) {
+        return;
+    }
+    const Input* in = CONTROLLER1(&gPlayState->state);
+    bool allowed = GameplayAllowsRow();
+
+    if (sRowOpen) {
+        // Start, or anything that takes the game away from free play, closes the row without a pick.
+        if ((in->press.button & BTN_START) || gPlayState->msgCtx.msgMode != MSGMODE_NONE ||
+            gPlayState->csCtx.state != CS_STATE_IDLE || gPlayState->transitionTrigger != TRANS_TRIGGER_OFF) {
+            CloseRow();
+            sMaskButton = HoldTracker{};
+            return;
+        }
+        StepRow(in);
+        if (!sRowIsMasks && !(in->cur.button & BTN_CUSTOM_ITEM_ROW)) {
+            PickRow();
+        }
+    } else if (allowed && (in->press.button & BTN_CUSTOM_ITEM_ROW)) {
+        OpenRow(false);
+    }
+
+    if (!allowed && !sRowOpen) {
+        sMaskButton = HoldTracker{};
+    } else {
+        switch (sMaskButton.Update(in->cur.button & BTN_DUP, kHoldThresholdFrames)) {
+            case HoldEvent::Tap:
+                sInjectDpadUp = true;
+                break;
+            case HoldEvent::Open:
+                if (!sRowOpen) {
+                    OpenRow(true);
+                }
+                break;
+            case HoldEvent::Pick:
+                if (sRowOpen && sRowIsMasks) {
+                    PickRow();
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    if (allowed) {
+        ReserveOcarinaSlot();
+    }
+}
+
+ModernRowView ModernControls_GetRowView() {
+    return { sRowOpen, &sRow, sRowIndex, sRowIsMasks };
+}
+
 void RegisterModernControls() {
     ApplyOnOff(CVAR);
+    if (!CVAR) {
+        CloseRow(); // the option turned off with a row open must not leave the game frozen
+    }
+    COND_HOOK(OnPassPlayerInputs, CVAR, OnPassPlayerInputs);
+    COND_HOOK(OnGameStateUpdate, CVAR, OnGameStateUpdate);
+    COND_HOOK(OnPlayDestroy, CVAR, []() { CloseRow(); });
+    COND_HOOK(OnSceneInit, CVAR, [](s8, s8) { CloseRow(); });
 }
 
 static RegisterShipInitFunc initFunc(RegisterModernControls, { CVAR_MODERN_CONTROLS });
