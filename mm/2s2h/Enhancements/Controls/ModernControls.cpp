@@ -1,6 +1,7 @@
 #include "ModernControls.h"
 
 #include <libultraship/bridge/consolevariablebridge.h>
+#include <SDL2/SDL.h>
 #include <libultraship/libultraship.h>
 #include <string>
 #include "2s2h/BenPort.h"
@@ -326,15 +327,63 @@ static void ReserveDpadSlot(u8 dpadButton, u8 slot, u8 item) {
     }
 }
 
+// ---- Start + Select opens and closes the 2Ship menu ----
+
+// Read from the pad itself: the game's own input is blocked while the menu is open, and Select is bound to nothing.
+static bool PadHolds(SDL_GameControllerButton button) {
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        SDL_GameController* pad = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
+        if (pad != nullptr && SDL_GameControllerGetButton(pad, button)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void UpdateMenuCombo() {
+    static MenuCombo sCombo;
+    static bool sNavLent = false; // Menu Controller Navigation, turned on only while a menu opened this way is up
+    auto window = Ship::Context::GetRawInstance()->GetWindow();
+    auto menu = window->GetGui()->GetMenu();
+    if (menu == nullptr) {
+        return;
+    }
+    if (sCombo.Update(PadHolds(SDL_CONTROLLER_BUTTON_START), PadHolds(SDL_CONTROLLER_BUTTON_BACK),
+                      menu->IsVisible())) {
+        if (menu->IsVisible() != sCombo.target) {
+            if (sCombo.target && !CVarGetInteger(CVAR_IMGUI_CONTROLLER_NAV, 0)) {
+                CVarSetInteger(CVAR_IMGUI_CONTROLLER_NAV, 1);
+                sNavLent = true;
+            }
+            sCombo.target ? menu->Show() : menu->Hide();
+            window->GetMouseStateManager()->UpdateMouseCapture();
+        }
+        if (gGameState != NULL) { // this Start is the menu's, not the pause menu's
+            Input* in = CONTROLLER1(gGameState);
+            in->press.button &= ~BTN_START;
+            in->cur.button &= ~BTN_START;
+        }
+    } else if (sNavLent && !menu->IsVisible()) {
+        CVarSetInteger(CVAR_IMGUI_CONTROLLER_NAV, 0);
+        sNavLent = false;
+    }
+}
+
 // Runs before the game's own update (OnGameStateMainStart), on this frame's input: a Start that closes the row reaches
 // the pause menu this frame, and the right stick can be taken from the camera while the row is open.
 static void OnGameStateMainStart() {
     FollowControllerFamily();
+    UpdateMenuCombo();
     if (gPlayState == NULL) {
         return;
     }
     Input* in = CONTROLLER1(&gPlayState->state);
     bool allowed = GameplayAllowsRow();
+
+    if (!IS_PAUSED(&gPlayState->pauseCtx) && Message_GetState(&gPlayState->msgCtx) == TEXT_STATE_PAUSE_MENU) {
+        in->press.button = TranslateItemPromptButtons(in->press.button);
+        in->cur.button = TranslateItemPromptButtons(in->cur.button);
+    }
 
     // In the pause menu ZR equips what the cursor is on: an item as the ready item (C-Left), a mask to the mask slot.
     PauseContext* pauseCtx = &gPlayState->pauseCtx;

@@ -77,6 +77,21 @@ uint32_t TranslateGameplayButtons(uint32_t b) {
     return out;
 }
 
+uint32_t TranslateItemPromptButtons(uint32_t b) {
+    return (b & kBtnCustomReadyItem) ? (b | kBtnCLeft) : b;
+}
+
+bool MenuCombo::Update(bool start, bool select, bool menuVisible) {
+    if (!start && !select) {
+        active = false;
+        visibleBefore = menuVisible;
+    } else if (start && select && !active) {
+        active = true;
+        target = !visibleBefore;
+    }
+    return active;
+}
+
 static Glyph Confirm(bool nintendo) {
     return nintendo ? Glyph::East : Glyph::South;
 }

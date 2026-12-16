@@ -61,6 +61,7 @@ Congratulations, you are now sailing with 2 Ship 2 Harkinian! Have fun!
 | Keys | Action |
 | - | - |
 | F1 | Toggle menubar |
+| Start + Select (controller) | Open or close the menu |
 | F11 | Fullscreen |
 | Tab | Toggle Alternate assets |
 | Ctrl+R | Reset |

@@ -133,7 +133,39 @@ static void cancel_filter() {
     assert(PassCancel(c));
 }
 
+static void ready_item_answers_item_prompts() {
+    // "Choose and use an item": the prompt reads the pad itself and knows only the C buttons
+    assert(TranslateItemPromptButtons(kBtnCustomReadyItem) & kBtnCLeft);
+    assert(TranslateItemPromptButtons(0) == 0);
+    uint32_t others = kBtnA | kBtnB | kBtnDUp | kBtnCDown; // A and B (Stop) and the rest stay as they are
+    assert(TranslateItemPromptButtons(others) == others);
+}
+
+static void menu_combo_toggles_once() {
+    MenuCombo c;
+    assert(!c.Update(false, false, false));
+    assert(!c.Update(true, false, false)); // Start alone is the pause menu's
+    assert(c.Update(true, true, false) && c.target);
+    assert(c.Update(true, true, true) && c.target); // held: still open, no flapping
+    assert(c.Update(false, true, true) && c.target); // one let go: still the same press
+    assert(c.Update(true, true, true) && c.target);
+    assert(!c.Update(false, false, true));
+    assert(c.Update(true, true, true) && !c.target); // again: closes
+    assert(!c.Update(false, false, false));
+}
+
+static void menu_combo_survives_select_toggling_the_menu() {
+    // With Menu Controller Navigation on, Select alone toggles the menu on its way into the combo
+    MenuCombo c;
+    c.Update(false, false, false);
+    assert(!c.Update(false, true, true));
+    assert(c.Update(true, true, true) && c.target);
+}
+
 int main() {
+    ready_item_answers_item_prompts();
+    menu_combo_toggles_once();
+    menu_combo_survives_select_toggling_the_menu();
     row_entries_carry_slot();
     empty_row_opens_nowhere();
     open_index_nearest();

@@ -68,6 +68,18 @@ struct RepeatStepper {
 // the keyboard's must keep working.
 uint32_t TranslateGameplayButtons(uint32_t buttons);
 
+// "Choose and use an item" prompts read the pad themselves, past the gameplay translation: the ready item is C-Left.
+uint32_t TranslateItemPromptButtons(uint32_t buttons);
+
+// Start + Select: the 2Ship menu. One toggle per press, held until both are let go. The menu's state is taken from
+// before either button, as Select alone toggles it too when Menu Controller Navigation is on.
+struct MenuCombo {
+    bool visibleBefore = false;
+    bool active = false;
+    bool target = false;                                    // the menu's visibility to keep while active
+    bool Update(bool start, bool select, bool menuVisible); // returns active
+};
+
 // Button icons (tools/make_modern_controls_icons.py draws one set per controller family). Positions, not labels:
 // South is A on Xbox, Cross on PlayStation, B on Switch.
 enum class Glyph { None, South, East, West, North, LB, RB, LT, RT, DRight };
