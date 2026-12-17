@@ -9449,7 +9449,20 @@ void Interface_Draw(PlayState* play) {
 
         // #region 2S2H [Dpad]
         if (CVarGetInteger("gEnhancements.Dpad.DpadEquips", 0)) {
+            // 2S2H [Modern Controls] The mask and the ocarina are dimmed, as the game dims a disabled button, also where
+            // Link can't use them
+            DpadInterface* dpad = &interfaceCtx->shipInterface.dpad;
+            s16 modernSavedDUpAlpha = dpad->dUpAlpha;
+            s16 modernSavedDLeftAlpha = dpad->dLeftAlpha;
+            if (ModernControls_DpadItemBlocked(EQUIP_SLOT_D_UP)) {
+                dpad->dUpAlpha = MIN(dpad->dUpAlpha, 70);
+            }
+            if (ModernControls_DpadItemBlocked(EQUIP_SLOT_D_LEFT)) {
+                dpad->dLeftAlpha = MIN(dpad->dLeftAlpha, 70);
+            }
             Interface_DrawDButtonIcons(play);
+            dpad->dUpAlpha = modernSavedDUpAlpha;
+            dpad->dLeftAlpha = modernSavedDLeftAlpha;
         }
         // #endregion
 

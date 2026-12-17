@@ -935,6 +935,7 @@ void Message_DrawTextNES(PlayState* play, Gfx** gfxP, u16 textDrawPos) {
                     msgCtx->textColorG = glyphG;
                     msgCtx->textColorB = glyphB;
                     Message_DrawTextCharIA8(play, (TexturePtr)ModernControls_GlyphTexture(modernGlyph), &gfx);
+                    msgCtx->textPosX += 2; // wider than the game's own button, which would cover what follows
                     msgCtx->textColorR = prevR;
                     msgCtx->textColorG = prevG;
                     msgCtx->textColorB = prevB;

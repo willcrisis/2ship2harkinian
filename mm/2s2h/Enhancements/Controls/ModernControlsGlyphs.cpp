@@ -56,9 +56,10 @@ static bool Nintendo() {
 
 extern "C" const char* ModernControls_GlyphTexture(int glyph) {
     static const char* const sFamilies[] = { "xbox", "ps", "switch" };
-    static const char* const sNames[] = { nullptr, "south", "east", "west", "north", "lb", "rb", "lt", "rt", "dright" };
-    static std::string sPaths[3][10];
-    if (glyph <= (int)Glyph::None || glyph > (int)Glyph::DRight) {
+    static const char* const sNames[] = { nullptr, "south", "east", "west", "north", "lb", "rb", "lt", "rt", "dright",
+                                          "dup", "dleft", "ddown" };
+    static std::string sPaths[3][13];
+    if (glyph <= (int)Glyph::None || glyph > (int)Glyph::DDown) {
         return nullptr;
     }
     int family = ModernControls_Family();

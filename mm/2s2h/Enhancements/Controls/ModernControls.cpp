@@ -8,6 +8,7 @@
 #include "2s2h/GameInteractor/GameInteractor.h"
 #include "2s2h/ShipInit.hpp"
 #include "2s2h/BenGui/HudEditor.h"
+#include "2s2h/CustomMessage/CustomMessage.h"
 
 extern "C" {
 #include "z64.h"
@@ -19,6 +20,15 @@ void Player_UseItem(PlayState* play, Player* player, ItemId item);
 s32 Player_UpperAction_7(Player* thisx, PlayState* play);
 s32 Player_UpperAction_8(Player* thisx, PlayState* play);
 void Player_DetachHeldActor(PlayState* play, Player* thisx);
+s32 Player_UpperAction_ChangeHeldItem(Player* thisx, PlayState* play);
+s32 Player_UpperAction_3(Player* thisx, PlayState* play); // the shield, raised while targeting
+s32 Player_UpperAction_4(Player* thisx, PlayState* play); // a blow on it
+void Player_Action_67(Player* thisx, PlayState* play); // drinking
+void Player_Action_68(Player* thisx, PlayState* play); // swinging the bottle
+void Player_Action_69(Player* thisx, PlayState* play); // letting out what is in it
+void Player_Action_84(Player* thisx, PlayState* play); // a sword swing
+void func_808309CC(PlayState* play, Player* thisx);    // back to the held item's own upper body action
+void func_80123C58(Player* player);                    // back to the held item, out of the shield
 }
 
 using namespace ModernControls;
@@ -130,10 +140,18 @@ static uint8_t EquipItemForSlot(uint8_t slot) {
 
 // A bottle in use writes what it caught into the slot its C button holds when the action ends; changing the ready item
 // meanwhile would overwrite another item.
+// Only while one is in use: the bottle stays in Link's hand afterwards, and changing the ready item then puts it away.
 static bool ReadyItemLocked() {
     Player* player = gPlayState != NULL ? GET_PLAYER(gPlayState) : NULL;
-    return player != NULL && player->heldItemAction >= PLAYER_IA_BOTTLE_MIN &&
-           player->heldItemAction <= PLAYER_IA_BOTTLE_FAIRY;
+    if (player == NULL) {
+        return false;
+    }
+    bool inUse = player->actionFunc == Player_Action_67 || player->actionFunc == Player_Action_68 ||
+                 player->actionFunc == Player_Action_69;
+    bool about = player->unk_AA5 == PLAYER_UNKAA5_5 || player->upperActionFunc == Player_UpperAction_ChangeHeldItem ||
+                 (player->stateFlags3 & PLAYER_STATE3_START_CHANGING_HELD_ITEM);
+    bool bottle = player->heldItemId >= ITEM_BOTTLE && player->heldItemId <= ITEM_OBABA_DRINK;
+    return inUse || (about && bottle);
 }
 
 void ModernControls_EquipReadySlot(uint8_t slot) {
@@ -178,6 +196,44 @@ static bool PlayerAiming(Player* player) { // as ActiveItemOnB.cpp: aiming box, 
             (player->upperActionFunc == Player_UpperAction_7 || player->upperActionFunc == Player_UpperAction_8));
 }
 
+// ---- The target button raises the shield too ----
+
+static bool ShieldRaised(Player* player) { // the shield of the targeting stance, not the crouch
+    return player->upperActionFunc == Player_UpperAction_3 || player->upperActionFunc == Player_UpperAction_4;
+}
+
+static void LowerShieldNow(Player* player) { // without its animation, so that the item or sword pressed acts at once
+    player->stateFlags1 &= ~PLAYER_STATE1_400000; // first: with it, choosing the models marks the shield as held again
+    func_80123C58(player);
+    func_808309CC(gPlayState, player);
+}
+
+static void ShieldWhileTargeting(Player* player, Input* input) {
+    constexpr uint32_t kItemButtons = BTN_B | BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT | BTN_DUP | BTN_DLEFT;
+    s8 held = player->heldItemAction;
+    bool zora = player->transformation == PLAYER_FORM_ZORA;
+    bool explosive = held >= PLAYER_IA_BOMB && held <= PLAYER_IA_BOMBCHU;
+
+    ShieldContext c{};
+    c.targetHeld = input->cur.button & BTN_Z;
+    c.targeting = player->focusActor != NULL || Player_FriendlyLockOnOrParallel(player);
+    c.formGuards = zora || (player->transformation == PLAYER_FORM_HUMAN && player->currentShield != PLAYER_SHIELD_NONE);
+    c.itemPressed = input->press.button & kItemButtons;
+    c.swordBusy = (input->cur.button & BTN_B) || player->meleeWeaponState != PLAYER_MELEE_WEAPON_STATE_0 ||
+                  player->actionFunc == Player_Action_84;
+    c.itemInHand = explosive ? player->heldActor != NULL
+                             : held > PLAYER_IA_SWORD_TWO_HANDED && !(zora && held == PLAYER_IA_ZORA_BOOMERANG);
+    c.changingItem = player->unk_AA5 != PLAYER_UNKAA5_0 || player->upperActionFunc == Player_UpperAction_ChangeHeldItem ||
+                     (player->stateFlags3 & PLAYER_STATE3_START_CHANGING_HELD_ITEM);
+    c.swimming = player->stateFlags1 & PLAYER_STATE1_8000000;
+
+    if (RaiseShield(c)) {
+        input->cur.button |= BTN_R;
+    } else if (c.itemPressed && c.targetHeld && c.formGuards && ShieldRaised(player) && !(input->cur.button & BTN_R)) {
+        LowerShieldNow(player);
+    }
+}
+
 static void OnPassPlayerInputs(Input* input) {
     Player* player = GET_PLAYER(gPlayState);
     uint32_t cancelPressed = input->press.button & BTN_B;
@@ -197,15 +253,22 @@ static void OnPassPlayerInputs(Input* input) {
         sInjectDpadUp = false;
     }
 
-    if (player == NULL || !(cancelPressed || cancelHeld)) {
+    if (player == NULL) {
         return;
     }
-    // Human form only: the other forms' B is their own move, which cancel never starts.
+    ShieldWhileTargeting(player, input);
+    if (!(cancelPressed || cancelHeld)) {
+        return;
+    }
+    // The other forms' B is their own move, which cancel never starts: it only takes them out of aiming it.
     bool human = player->transformation == PLAYER_FORM_HUMAN;
     if (cancelPressed && human && PutBackHeldExplosive(player)) {
         return;
     }
-    if (cancelPressed && human && (PlayerAiming(player) || PlayerHoldsSomething(player))) {
+    if (cancelPressed && (PlayerAiming(player) || (human && PlayerHoldsSomething(player)))) {
+        if (ShieldRaised(player)) {
+            LowerShieldNow(player);
+        }
         // The game's own B would swing the sword on the way out of the bow or hookshot; this only puts away.
         Player_UseItem(gPlayState, player, ITEM_NONE);
         return;
@@ -327,6 +390,33 @@ static void ReserveDpadSlot(u8 dpadButton, u8 slot, u8 item) {
     }
 }
 
+// Dims a D-pad item the player can't use where they are. What the game itself disables it dims already.
+extern "C" int ModernControls_DpadItemBlocked(int dpadSlot) {
+    Player* player = gPlayState != NULL ? GET_PLAYER(gPlayState) : NULL;
+    if (player == NULL || (dpadSlot != EQUIP_SLOT_D_UP && dpadSlot != EQUIP_SLOT_D_LEFT)) {
+        return false;
+    }
+    bool hands = player->stateFlags1 & (PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_2000 | PLAYER_STATE1_4000 |
+                                        PLAYER_STATE1_200000); // carrying, hanging from or climbing onto something
+    bool flower = player->stateFlags3 & (PLAYER_STATE3_100 | PLAYER_STATE3_200 | PLAYER_STATE3_2000);
+    bool water = (player->stateFlags1 & PLAYER_STATE1_8000000) &&
+                 DPAD_BUTTON_ITEM_EQUIP(0, dpadSlot) != ITEM_MASK_ZORA &&
+                 !(player->currentBoots >= PLAYER_BOOTS_ZORA_UNDERWATER &&
+                   (player->actor.bgCheckFlags & BGCHECKFLAG_GROUND));
+    return hands || flower || water;
+}
+
+// Hold targeting, once (the target button is the shield too): the file select's and the menu's own setting.
+#define CVAR_HOLD_SET "gModernControls.HoldTargetSet"
+static void HoldTargetingOnce() {
+    if (!CVarGetInteger(CVAR_HOLD_SET, 0)) {
+        gSaveContext.options.zTargetSetting = 1;
+        CVarSetInteger("gSettings.ZTargetSetting", 1);
+        CVarSetInteger(CVAR_HOLD_SET, 1);
+        Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+    }
+}
+
 // ---- Start + Select opens and closes the 2Ship menu ----
 
 // Read from the pad itself: the game's own input is blocked while the menu is open, and Select is bound to nothing.
@@ -373,6 +463,7 @@ static void UpdateMenuCombo() {
 // the pause menu this frame, and the right stick can be taken from the camera while the row is open.
 static void OnGameStateMainStart() {
     FollowControllerFamily();
+    HoldTargetingOnce();
     UpdateMenuCombo();
     if (gPlayState == NULL) {
         return;
@@ -480,6 +571,25 @@ void RegisterModernControls() {
         }
     });
     COND_HOOK(OnGameStateMainStart, true, OnGameStateMainStart);
+    COND_HOOK(OnOpenText, true, [](u16* textId, bool* loadFromMessageTable) {
+        if (!*loadFromMessageTable || gPlayState == NULL || gSaveContext.options.language == LANGUAGE_JPN) {
+            return;
+        }
+        uint16_t id = *textId;
+        bool ours = (id >= 0x0014 && id <= 0x008E) || (id >= 0x1700 && id <= 0x1748) || id == 0x1B59 || id == 0x1B5A ||
+                    id == 0x09E3;
+        if (!ours) {
+            return;
+        }
+        CustomMessage::Entry entry = CustomMessage::LoadVanillaMessageTableEntry(id);
+        std::string text = ModernText(id, entry.msg);
+        if (text != entry.msg) {
+            entry.msg = text;
+            entry.autoFormat = false; // already in the game's own codes
+            CustomMessage::LoadCustomMessageIntoFont(entry);
+            *loadFromMessageTable = false;
+        }
+    });
     COND_HOOK(OnPlayDestroy, true, []() { CloseRow(); });
     COND_HOOK(OnSceneInit, true, [](s8, s8) { CloseRow(); });
 }

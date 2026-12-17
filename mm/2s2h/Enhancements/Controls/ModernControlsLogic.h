@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace ModernControls {
@@ -82,7 +83,7 @@ struct MenuCombo {
 
 // Button icons (tools/make_modern_controls_icons.py draws one set per controller family). Positions, not labels:
 // South is A on Xbox, Cross on PlayStation, B on Switch.
-enum class Glyph { None, South, East, West, North, LB, RB, LT, RT, DRight };
+enum class Glyph { None, South, East, West, North, LB, RB, LT, RT, DRight, DUp, DLeft, DDown };
 
 // The icon for a text button symbol (0xB0 A ... 0xBB), or None to keep the game's own. In song text the A and
 // C-arrow symbols are ocarina notes; elsewhere they are the buttons the modern layout put those actions on.
@@ -91,6 +92,24 @@ Glyph TextButtonGlyph(uint8_t messageChar, bool nintendo, bool songText);
 Glyph OcarinaNoteGlyph(int buttonIndex, bool nintendo);
 // A message that writes three or more note symbols (A and the C-arrows) is a song.
 bool IsSongText(const uint8_t* chars, size_t count);
+
+// The game's item, mask and song texts, rewritten for the item row, the D-pad's own items and the note buttons; any
+// other message comes back as it was. msg is the raw message, control codes included. In these texts 0xB3 stands for
+// the item row button and 0xB9, 0xB8 and 0xB7 for D-pad Up, Left and Down: the rewrites leave no C-arrow in use.
+std::string ModernText(uint16_t textId, std::string msg);
+
+// Holding the target button also raises the shield.
+struct ShieldContext {
+    bool targetHeld;
+    bool targeting;    // locked on or facing ahead since last frame; before that the shield would be a crouch
+    bool formGuards;   // human with a shield, or Zora: the others curl up and can't move
+    bool itemPressed;  // sword, item, mask or ocarina pressed now
+    bool swordBusy;    // swinging, or its button is held
+    bool itemInHand;   // a drawn item other than a sword
+    bool changingItem; // between items, or using one
+    bool swimming;
+};
+bool RaiseShield(const ShieldContext& c);
 
 // When cancel's N64 B may reach the game: only to back out of something.
 struct CancelContext {

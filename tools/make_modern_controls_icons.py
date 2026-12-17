@@ -71,7 +71,7 @@ def shoulder(label):
     return img
 
 
-def dpad_right():
+def dpad(direction):
     s = SIZE * SCALE
     img = Image.new("LA", (s, s), (255, 0))
     d = ImageDraw.Draw(img)
@@ -79,8 +79,8 @@ def dpad_right():
     lo, hi = (s - arm) / 2, (s + arm) / 2
     d.rectangle((1, lo, s - 2, hi), fill=(255, 120))  # the cross, faint
     d.rectangle((lo, 1, hi, s - 2), fill=(255, 120))
-    d.rectangle((s / 2, lo, s - 2, hi), fill=(255, 255))  # the right arm, solid
-    return img
+    d.rectangle((s / 2, lo, s - 2, hi), fill=(255, 255))  # the right arm, solid, then turned
+    return img.rotate({"dright": 0, "dup": 90, "dleft": 180, "ddown": 270}[direction])
 
 
 def save(img, name):
@@ -98,8 +98,9 @@ def main():
             img = shoulder(label) if glyph in ("lb", "rb", "lt", "rt") else face(label)
             save(img, f"{family}_{glyph}.ia8.png")
             count += 1
-        save(dpad_right(), f"{family}_dright.ia8.png")
-        count += 1
+        for direction in ("dright", "dup", "dleft", "ddown"):
+            save(dpad(direction), f"{family}_{direction}.ia8.png")
+            count += 1
     print(f"wrote {count} icons to {os.path.normpath(OUT)}")
     return 0
 

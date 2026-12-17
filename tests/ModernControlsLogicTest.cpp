@@ -5,6 +5,7 @@
 
 #include <cassert>
 #include <cstdio>
+#include <string>
 
 using namespace ModernControls;
 
@@ -108,8 +109,6 @@ static void text_button_glyphs() {
     assert(TextButtonGlyph(0xB4, false, false) == Glyph::LB);
     assert(TextButtonGlyph(0xB5, false, false) == Glyph::LT);
     assert(TextButtonGlyph(0xB6, false, false) == Glyph::DRight);
-    assert(TextButtonGlyph(0xB7, false, false) == Glyph::RT);
-    assert(TextButtonGlyph(0xB3, false, false) == Glyph::None); // N64 L: no modern button, the game's own glyph
     assert(TextButtonGlyph(0x41, false, false) == Glyph::None); // not a button
     // Song text: the notes, lowest to highest L, R, confirm, left, top.
     assert(TextButtonGlyph(0xB0, false, true) == Glyph::LB);
@@ -162,7 +161,71 @@ static void menu_combo_survives_select_toggling_the_menu() {
     assert(c.Update(true, true, true) && c.target);
 }
 
+static std::string B(const char* s, size_t n) { // a literal with NULs (colour 0)
+    return std::string(s, n - 1);
+}
+#define RAW(s) B(s, sizeof(s))
+
+static bool Has(const std::string& s, const std::string& part) {
+    return s.find(part) != std::string::npos;
+}
+
+static void item_texts_explain_the_row() {
+    std::string bombs = ModernText(0x14, RAW("\x17You got \x01" "Bombs\x00!\x18\x11\x1F\x00\x0ASet them to \xB8, \xB7 or \xB9 on the\x11\x04Select Item Screen\x00.\x11\x12Light and place one with \xB2,\xBF"));
+    assert(Has(bombs, RAW("\x0AHold \xB3 to open the \x04item row\x00,\x11pick them and let go.\x11\x12Light and place one with \xB2")));
+    std::string nut = ModernText(0x28, RAW("\x0ASet it to \x04\xB8\x00, \x04\xB7 \x00or \x04\xB9\x00 on the\x11\x04Select Item Screen\x00.\x11\x12Press \x04\xB2\x00 to throw it.\xBF"));
+    assert(Has(nut, RAW("pick it and let go.\x11\x12Press \x04\xB2\x00 to throw it.")));
+    assert(!Has(nut, "\xB8") && !Has(nut, "\xB7") && !Has(nut, "\xB9"));
+    std::string bow = ModernText(0x22, RAW("\x0ASet it to \x04\xB2\x00 to equip it.\x11\x13\x12Press \x04\xB2\x00 to draw it.\xBF"));
+    assert(Has(bow, RAW("Hold \xB3 to open the \x04item row\x00,\x11pick it and let go.\x11\x13\x12Press")));
+    std::string fire = ModernText(0x25, RAW("Set it to \x04\xB2\x00 to power up your\x11" "arrows. Things will heat up when\x11they hit!\xBF"));
+    assert(fire == RAW("Pick it in the item row (hold \xB3)\x11to power up your arrows. Things\x11will heat up when they hit!\xBF"));
+    std::string other = RAW("Hello \xB2\xBF");
+    assert(ModernText(0x1234, other) == other); // any other message is left alone
+}
+
+static void slot_items_name_their_buttons() {
+    std::string mask = ModernText(0x8B, RAW("\x0AWear it with \xB2 to become as\x11plain as stone.\xBF"));
+    assert(Has(mask, "Wear it with \xB9 to become"));
+    assert(Has(mask, RAW("\x12Hold \xB9 to choose another mask.\xBF")) && mask.back() == '\xBF');
+    assert(ModernText(0x1739, RAW("Wear it with \xB2 to\xBF")) == RAW("Wear it with \xB9 to\xBF")); // no hint in the menu
+    assert(Has(ModernText(0x170E, RAW("Use \xB2 and magic\xBF")), "Use \xB7 and magic"));            // Lens: D-pad Down
+    assert(Has(ModernText(0x4C, RAW("\x10Set it to \x04\xB2\x00 and use \x04\xB0 \x00" "and the\x11" "four \x04\xB2\x00 Buttons to play it. Press\x11\xB1 to stop.\x11\x12...Suddenly\xBF")), "Press \xB8 to take it out"));
+}
+
+static void song_texts_show_the_five_notes() {
+    for (int id : { 0x1B59, 0x1B5A }) {
+        std::string t = ModernText(id, RAW("Play it with \xB0 and \xB2.\xBF"));
+        assert(t == "Play it with \xB0\xB7\xB9\xB8\xB6.\xBF");
+        assert(IsSongText(reinterpret_cast<const uint8_t*>(t.data()), t.size()));
+    }
+    assert(TextButtonGlyph(0xB3, false, false) == Glyph::RB);
+    assert(TextButtonGlyph(0xB9, false, false) == Glyph::DUp);
+    assert(TextButtonGlyph(0xB8, false, false) == Glyph::DLeft);
+    assert(TextButtonGlyph(0xB7, false, false) == Glyph::DDown);
+    assert(TextButtonGlyph(0xB2, false, false) == Glyph::RT);
+}
+
+static void targeting_raises_the_shield() {
+    ShieldContext c{};
+    c.targetHeld = c.targeting = c.formGuards = true;
+    assert(RaiseShield(c));
+    auto off = [&](bool ShieldContext::*f, bool v) { ShieldContext d = c; d.*f = v; return !RaiseShield(d); };
+    assert(off(&ShieldContext::targetHeld, false));
+    assert(off(&ShieldContext::targeting, false));   // one frame late: the game must be targeting, or he would crouch
+    assert(off(&ShieldContext::formGuards, false));  // Goron and Deku would curl up and stop
+    assert(off(&ShieldContext::itemPressed, true));
+    assert(off(&ShieldContext::swordBusy, true));
+    assert(off(&ShieldContext::itemInHand, true));   // a bow or hookshot in hand keeps the shield away
+    assert(off(&ShieldContext::changingItem, true));
+    assert(off(&ShieldContext::swimming, true));     // Zora's barrier would drain magic
+}
+
 int main() {
+    item_texts_explain_the_row();
+    slot_items_name_their_buttons();
+    song_texts_show_the_five_notes();
+    targeting_raises_the_shield();
     ready_item_answers_item_prompts();
     menu_combo_toggles_once();
     menu_combo_survives_select_toggling_the_menu();

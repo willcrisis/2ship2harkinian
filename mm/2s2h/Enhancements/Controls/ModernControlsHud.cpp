@@ -1,4 +1,5 @@
 #include "ModernControls.h"
+#include <libultraship/bridge/consolevariablebridge.h>
 #include "2s2h/Enhancements/FrameInterpolation/FrameInterpolation.h"
 
 extern "C" {
@@ -10,6 +11,7 @@ extern "C" {
 // BenPort.h declares these for C only
 int16_t OTRGetRectDimensionFromLeftEdge(float v);
 int16_t OTRGetRectDimensionFromRightEdge(float v);
+bool func_800B7118(Player* player);             // a bow, hookshot or bubble in hand
 }
 
 // The open row, in the middle of the screen over a darkened game: a strip of item icons that scrolls behind a fixed
@@ -77,7 +79,42 @@ static void DrawCursor(PlayState* play) {
     CLOSE_DISPS(play->state.gfxCtx);
 }
 
+// A cross in the middle of the screen while aiming in first person, for the items the game gives no mark of its own. Not
+// for Zora's fins: their view is from behind him, and the cross would sit on his head.
+static bool WantsCrosshair(PlayState* play) {
+    Player* player = GET_PLAYER(play);
+    if (player->unk_AA5 != PLAYER_UNKAA5_3 || IS_PAUSED(&play->pauseCtx) || play->msgCtx.msgMode != MSGMODE_NONE) {
+        return false;
+    }
+    bool bow = player->heldItemAction >= PLAYER_IA_BOW && player->heldItemAction <= PLAYER_IA_BOW_LIGHT;
+    bool redDot = player->heldItemAction == PLAYER_IA_HOOKSHOT ||
+                  (bow && CVarGetInteger("gEnhancements.Graphics.BowReticle", 0)); // 2Ship's own option
+    return func_800B7118(player) && !redDot;
+}
+
+static void DrawCrosshair(PlayState* play) {
+    static const s16 sArms[][4] = { { -6, -1, -2, 1 }, { 2, -1, 6, 1 }, { -1, -6, 1, -2 }, { -1, 2, 1, 6 } };
+    OPEN_DISPS(play->state.gfxCtx);
+    gDPPipeSync(OVERLAY_DISP++);
+    gDPSetRenderMode(OVERLAY_DISP++, G_RM_XLU_SURF, G_RM_XLU_SURF2);
+    gDPSetCombineMode(OVERLAY_DISP++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
+    for (int edge = 1; edge >= 0; edge--) { // a dark edge, so that it shows on a bright wall
+        u8 shade = edge ? 0 : 255;
+        gDPPipeSync(OVERLAY_DISP++);
+        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, shade, shade, shade, edge ? 110 : 220);
+        for (const auto& a : sArms) {
+            gDPFillRectangle(OVERLAY_DISP++, kCenterX + a[0] - edge, kCenterY + a[1] - edge, kCenterX + a[2] + edge,
+                             kCenterY + a[3] + edge);
+        }
+    }
+    CLOSE_DISPS(play->state.gfxCtx);
+    Gfx_SetupDL39_Overlay(play->state.gfxCtx);
+}
+
 extern "C" void ModernControlsHud_Draw(PlayState* play) {
+    if (WantsCrosshair(play)) {
+        DrawCrosshair(play);
+    }
     ModernRowView row = ModernControls_GetRowView();
     if (!row.open || row.entries == nullptr || row.index < 0) {
         return;
