@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
-"""Draws the Modern Controls button icons: 16x16 white-on-transparent images, which the game tints like its own
-button glyphs. One set per controller family. Needs Pillow (a development tool only; the game uses the PNGs).
+"""Draws the Modern Controls button icons: white-on-transparent images, which the game tints like its own button
+glyphs. One set per controller family. Needs Pillow (a development tool only; the game uses the files it writes).
 
     python3 tools/make_modern_controls_icons.py
 
-Writes mm/assets/custom/textures/modern_controls/<family>_<glyph>.ia8.png, packed into 2ship.o2r by the
-Generate2ShipOtr target as textures/modern_controls/<family>_<glyph>.
+Writes mm/assets/custom/textures/modern_controls/<family>_<glyph>, packed as they are into 2ship.o2r by the
+Generate2ShipOtr target as textures/modern_controls/<family>_<glyph>. Each is an HD texture resource: drawn at
+128x128, and scaled so that the game still draws and loads it as the 16x16 IA8 icon its code asks for (the same
+mechanism as HD texture packs).
 """
 import os
+import struct
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-SIZE = 16
-SCALE = 8  # drawn large, then scaled down, for smooth edges
+SIZE = 16   # the size the game draws: a 16x16 IA8 texture
+SCALE = 8   # drawn this much larger, which is the size stored
+HD = SIZE * SCALE
 OUT = os.path.join(os.path.dirname(__file__), "..", "mm", "assets", "custom", "textures", "modern_controls")
 FONT_PATH = "/System/Library/Fonts/Helvetica.ttc"
 
@@ -83,11 +87,20 @@ def dpad(direction):
     return img.rotate({"dright": 0, "dup": 90, "dleft": 180, "ddown": 270}[direction])
 
 
+def texture_resource(rgba, width, height):
+    """libultraship's binary Texture resource, version 1: a 64-byte header, then the texture."""
+    header = struct.pack("<BBxxIIQ", 0, 1, 0x4F544558, 1, 0xDEADBEEFDEADBEEF).ljust(0x40, b"\0")  # little end, custom, "OTEX"
+    # RGBA32 (type 1), loaded as is (flag 1), scaled against the 16x16 IA8 load: 4 bytes a pixel instead of 1
+    # across, and SCALE as many lines
+    body = struct.pack("<IIIIffI", 1, width, height, 1, width * 4 / SIZE, height / SIZE, len(rgba))
+    return header + body + rgba
+
+
 def save(img, name):
-    # The 2Ship exporter reads ia8 textures from RGBA PNGs.
-    small = img.resize((SIZE, SIZE), Image.LANCZOS)
-    lum, alpha = small.split()
-    Image.merge("RGBA", (lum, lum, lum, alpha)).save(os.path.join(OUT, name))
+    lum, alpha = img.split()
+    rgba = Image.merge("RGBA", (lum, lum, lum, alpha)).tobytes()
+    with open(os.path.join(OUT, name), "wb") as f:
+        f.write(texture_resource(rgba, HD, HD))
 
 
 def main():
@@ -96,10 +109,10 @@ def main():
     for family, glyphs in FAMILIES.items():
         for glyph, label in glyphs.items():
             img = shoulder(label) if glyph in ("lb", "rb", "lt", "rt") else face(label)
-            save(img, f"{family}_{glyph}.ia8.png")
+            save(img, f"{family}_{glyph}")
             count += 1
         for direction in ("dright", "dup", "dleft", "ddown"):
-            save(dpad(direction), f"{family}_{direction}.ia8.png")
+            save(dpad(direction), f"{family}_{direction}")
             count += 1
     print(f"wrote {count} icons to {os.path.normpath(OUT)}")
     return 0
