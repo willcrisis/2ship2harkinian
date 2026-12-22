@@ -13526,8 +13526,9 @@ void Player_Destroy(Actor* thisx, PlayState* play) {
     func_80831454(this);
 }
 
-// Modern Controls: with an item on the ready item's button (bow, hookshot, pictograph box), the left stick walks and the
-// right one aims. Not with what other buttons aim (Deku bubble, Zora fins, looking around), nor in the archery games.
+// Modern Controls: with an item on the ready item's button (bow, hookshot, pictograph box), the left stick walks and
+// the right one aims. Not with what other buttons aim (Deku bubble, Zora fins, looking around), nor in the archery
+// games.
 bool ModernControls_WalksWhileAiming(Player* this) {
     return (this->actionFunc == Player_Action_43) && !(this->stateFlags1 & PLAYER_STATE1_8000000) &&
            (((this->unk_AA5 == PLAYER_UNKAA5_3) && (this->transformation == PLAYER_FORM_HUMAN)) ||
@@ -13605,8 +13606,10 @@ s32 Ship_HandleFirstPersonAiming(PlayState* play, Player* this, s32 arg2) {
 
     if (!func_800B7128(this) && !func_8082EF20(this) && !arg2) { // First person without weapon
         var_s0 = stickY * 0xF0;
-        if (CVarGetInteger("gEnhancements.Camera.FirstPerson.DisableFirstPersonAutoCenterView", 0) ||
-            CVarGetInteger("gEnhancements.Camera.FirstPerson.GyroEnabled", 0)) {
+        if (walks) { // the view stays where it is aimed, as with a weapon
+            this->actor.focus.rot.x += stickY * 0x10;
+        } else if (CVarGetInteger("gEnhancements.Camera.FirstPerson.DisableFirstPersonAutoCenterView", 0) ||
+                   CVarGetInteger("gEnhancements.Camera.FirstPerson.GyroEnabled", 0)) {
             this->actor.focus.rot.x += var_s0 * 0.1f;
         } else {
             Math_SmoothStepToS(&this->actor.focus.rot.x, var_s0, 0xE, 0xFA0, 0x1E);
