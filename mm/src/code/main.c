@@ -14,6 +14,7 @@
 #include "stack.h"
 #include "stackcheck.h"
 #include "BenPort.h"
+#include "2s2h/Updater/Updater.h"
 #include <libultraship/bridge/crashhandlerbridge.h>
 
 // Variables are put before most headers as a hacky way to bypass bss reordering
@@ -58,6 +59,10 @@ int SDL_main(int argc, char* argv[] /* void* arg*/) {
     intptr_t sysHeap;
     s32 exit;
     s16* msg;
+
+    if (Updater_HandleArgs(argc, argv)) {
+        return 0;
+    }
 
 // Attach console for windows so we can conditionally display it when running the extractor
 #ifdef _WIN32
@@ -151,5 +156,6 @@ int SDL_main(int argc, char* argv[] /* void* arg*/) {
     FreeConsole();
 #endif
     Heaps_Free();
+    Updater_AfterExit(argv);
     return 0;
 }

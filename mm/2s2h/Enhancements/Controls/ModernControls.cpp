@@ -436,7 +436,6 @@ static bool PadHolds(SDL_GameControllerButton button) {
 
 static void UpdateMenuCombo() {
     static MenuCombo sCombo;
-    static bool sNavLent = false; // Menu Controller Navigation, turned on only while a menu opened this way is up
     auto window = Ship::Context::GetRawInstance()->GetWindow();
     auto menu = window->GetGui()->GetMenu();
     if (menu == nullptr) {
@@ -445,10 +444,6 @@ static void UpdateMenuCombo() {
     if (sCombo.Update(PadHolds(SDL_CONTROLLER_BUTTON_START), PadHolds(SDL_CONTROLLER_BUTTON_BACK),
                       menu->IsVisible())) {
         if (menu->IsVisible() != sCombo.target) {
-            if (sCombo.target && !CVarGetInteger(CVAR_IMGUI_CONTROLLER_NAV, 0)) {
-                CVarSetInteger(CVAR_IMGUI_CONTROLLER_NAV, 1);
-                sNavLent = true;
-            }
             sCombo.target ? menu->Show() : menu->Hide();
             window->GetMouseStateManager()->UpdateMouseCapture();
         }
@@ -457,9 +452,6 @@ static void UpdateMenuCombo() {
             in->press.button &= ~BTN_START;
             in->cur.button &= ~BTN_START;
         }
-    } else if (sNavLent && !menu->IsVisible()) {
-        CVarSetInteger(CVAR_IMGUI_CONTROLLER_NAV, 0);
-        sNavLent = false;
     }
 }
 

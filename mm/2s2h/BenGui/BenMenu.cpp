@@ -7,6 +7,7 @@
 #include "DeveloperTools/CollisionViewer.h"
 #include "2s2h/Enhancements/Enhancements.h"
 #include "2s2h/Enhancements/Controls/ModernControls.h"
+#include "2s2h/Updater/Updater.h"
 #include "2s2h/Enhancements/GfxPatcher/AuthenticGfxPatches.h"
 #include "2s2h/PresetManager/PresetManager.h"
 #include "HudEditor.h"
@@ -458,6 +459,9 @@ void BenMenu::AddSettings() {
         .Callback([](WidgetInfo& info) { OTRGlobals::Instance->ScaleImGui(); });
 
     path.column = SECTION_COLUMN_2;
+    AddWidget(path, "Check for Updates", WIDGET_CUSTOM)
+        .CustomFunction([](WidgetInfo& info) { Updater::DrawMenu(); })
+        .Options(WidgetOptions().Tooltip("Modern Controls update version download"));
     AddWidget(path, "about", WIDGET_CUSTOM).CustomFunction([](WidgetInfo& info) {
         ImGui::BeginChild("about");
         ImGui::PushStyleColor(ImGuiCol_Text, ColorValues.at(Colors::Gray));

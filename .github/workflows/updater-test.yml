@@ -1,0 +1,53 @@
+name: updater-test
+on:
+  push:
+    paths:
+      - 'mm/2s2h/Updater/**'
+      - 'tests/UpdaterCoreTest.cpp'
+      - '.github/workflows/updater-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@v6
+    - run: git clone -q --depth 1 --branch v3.11.3 https://github.com/nlohmann/json.git json
+    - if: runner.os == 'Windows'
+      uses: ilammy/msvc-dev-cmd@v1
+    - name: Build
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then
+          cl -nologo -std:c++20 -EHsc -utf-8 -DUNICODE -D_UNICODE -Imm/2s2h/Updater -Ijson/include mm/2s2h/Updater/UpdaterCore.cpp tests/UpdaterCoreTest.cpp -Fe:updater-test.exe -link user32.lib
+        else
+          g++ -std=c++20 -Wall -Wextra -Imm/2s2h/Updater -Ijson/include mm/2s2h/Updater/UpdaterCore.cpp tests/UpdaterCoreTest.cpp -o updater-test
+        fi
+    - name: Logic, and the newest release downloaded and checked
+      run: ./updater-test live
+    - name: Replace a game that is still closing
+      if: runner.os == 'Windows'
+      run: |
+        mkdir -p "my game/update/new" "my game/Save"
+        cp updater-test.exe "my game/2ship.exe"
+        cp updater-test.exe "my game/update/new/2ship.exe"
+        cd "my game"
+        touch play-game update/new/version-new
+        echo old > 2ship.o2r
+        echo new > update/new/2ship.o2r
+        echo save > Save/file1.sav
+        ./2ship.exe
+        for i in $(seq 1 30); do [ "$(cat ran.txt)" = new ] && break; sleep 1; done
+        ls -R .
+        [ "$(cat ran.txt)" = new ]
+        [ "$(cat 2ship.o2r)" = new ]
+        [ "$(cat update/old/2ship.o2r)" = old ]
+        [ "$(cat Save/file1.sav)" = save ]
+        [ -f 2ship.exe ] && [ -f update/old/2ship.exe ]

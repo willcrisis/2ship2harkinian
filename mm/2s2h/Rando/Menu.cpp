@@ -628,7 +628,7 @@ static void DrawSeedHealthStrip() {
 }
 
 static void DrawGeneralTab() {
-    ImGui::BeginChild("randoSettings");
+    ImGui::BeginChild("randoSettings", ImVec2(0, 0), ImGuiChildFlags_NavFlattened);
     ImGui::PushStyleColor(ImGuiCol_Text, DIM_TEXT_COLOR);
     ImGui::TextWrapped(
         "Explore the menus for various enhancements and time savers; most are not enabled by default in Rando.");
@@ -686,7 +686,7 @@ static void DrawGeneralTab() {
 
 static void DrawLogicConditionsTab() {
     f32 columnWidth = ImGui::GetContentRegionAvail().x / 2 - (ImGui::GetStyle().ItemSpacing.x * 2);
-    ImGui::BeginChild("randoLogicColumn1", ImVec2(columnWidth, 0));
+    ImGui::BeginChild("randoLogicColumn1", ImVec2(columnWidth, 0), ImGuiChildFlags_NavFlattened);
     if (UIWidgets::CVarCombobox("Logic", Rando::StaticData::Options[RO_LOGIC].cvar, &logicOptions)) {
         ClearIncompatibleSetting();
     }
@@ -719,7 +719,7 @@ static void DrawLogicConditionsTab() {
                        "Open - The trials have no requirements.");
     ImGui::EndChild();
     ImGui::SameLine();
-    ImGui::BeginChild("randoLogicColumn2", ImVec2(columnWidth, 0));
+    ImGui::BeginChild("randoLogicColumn2", ImVec2(columnWidth, 0), ImGuiChildFlags_NavFlattened);
 
     UIWidgets::CVarSliderInt("Majora Access Remains Required",
                              Rando::StaticData::Options[RO_ACCESS_MAJORA_REMAINS_COUNT].cvar,
@@ -1859,7 +1859,7 @@ static void DrawCheckExclusionsTab() {
 static void DrawHintsTab() {
     f32 columnWidth = ImGui::GetContentRegionAvail().x / 3 - (ImGui::GetStyle().ItemSpacing.x * 2);
     f32 halfHeight = ImGui::GetContentRegionAvail().y / 2 - (ImGui::GetStyle().ItemSpacing.y * 2);
-    ImGui::BeginChild("randoHintsColumn1", ImVec2(columnWidth, 0));
+    ImGui::BeginChild("randoHintsColumn1", ImVec2(columnWidth, 0), ImGuiChildFlags_NavFlattened);
     CVarCheckbox(
         "Spider House", Rando::StaticData::Options[RO_HINTS_SPIDER_HOUSES].cvar,
         CheckboxOptions(

@@ -35,18 +35,21 @@ You can verify you have dumped a supported copy of the game by using the compati
 
 ### 3. Launch the Game!
 #### Windows
-* Extract the zip
+* Extract the zip into a folder of its own
 * Launch `2ship.exe`
 
 #### Linux
 * Place your supported copy of the game in the same folder as the appimage.
-* Execute `2ship.appimage`. You may have to `chmod +x` the appimage via terminal.
+* Execute the `.appimage` you downloaded. You may have to `chmod +x` it via terminal first. You can rename it.
 
 #### macOS
 * Run `2ship.app`.
 * When prompted, select your supported copy of the game.
 
-### 4. Play!
+### 4. Updates
+When the game starts, it asks GitHub whether this fork has a newer release and shows a small notice if so. To install it, open the menu and go to `Settings > General`: on Windows and Linux the game replaces itself and restarts, on macOS it opens the downloaded disk image. The previous version stays next to the new one (`<name>.appimage.old` on Linux, `update/old` on Windows). Saves, settings, mods and your copy of the game are not touched. You can turn the check at start off in the same place.
+
+### 5. Play!
 
 Congratulations, you are now sailing with 2 Ship 2 Harkinian! Have fun!
 
@@ -62,6 +65,7 @@ Congratulations, you are now sailing with 2 Ship 2 Harkinian! Have fun!
 | - | - |
 | F1 | Toggle menubar |
 | Start + Select (controller) | Open or close the menu |
+| D-pad, L / R, confirm, cancel (controller) | In the menu: move, change tab, select, go back or close |
 | F11 | Fullscreen |
 | Tab | Toggle Alternate assets |
 | Ctrl+R | Reset |
