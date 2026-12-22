@@ -302,6 +302,10 @@ static bool GameplayAllowsRow() {
     for (int b = EQUIP_SLOT_B; b <= EQUIP_SLOT_C_RIGHT; b++) {
         anyItemButton |= gSaveContext.buttonStatus[b] != BTN_DISABLED;
     }
+    // Indoors the sword and most items are off while masks, the ocarina, bottles and trade items still work.
+    for (int d = EQUIP_SLOT_D_RIGHT; d <= EQUIP_SLOT_D_UP; d++) {
+        anyItemButton |= gSaveContext.shipSaveContext.dpad.status[d] != BTN_DISABLED;
+    }
     return anyItemButton && !IS_PAUSED(&gPlayState->pauseCtx) && gPlayState->msgCtx.msgMode == MSGMODE_NONE &&
            gPlayState->csCtx.state == CS_STATE_IDLE && gPlayState->gameOverCtx.state == GAMEOVER_INACTIVE &&
            gPlayState->transitionTrigger == TRANS_TRIGGER_OFF && !Player_InCsMode(gPlayState);
