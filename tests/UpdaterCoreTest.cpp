@@ -162,7 +162,7 @@ int main(int argc, char** argv) {
     // As the game: a folder with "installed" means the new one has just been started
     if (argc == 1 && fs::exists("play-game")) {
         bool isNew = fs::exists("version-new");
-        Put("ran.txt", isNew ? "new" : "old");
+        std::ofstream("ran.txt") << (isNew ? "new" : "old");
         if (!isNew) {
             HANDLE open = CreateFileA("2ship.o2r", GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
             StartFinishUpdate(fs::absolute("update"));
