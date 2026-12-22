@@ -48,6 +48,7 @@
 #include "2s2h/BenPort.h"
 #include "2s2h/GameInteractor/GameInteractor.h"
 #include "2s2h/CustomMessage/CustomMessage.h"
+#include "2s2h/Enhancements/Controls/ModernControls.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 
 void Player_Init(Actor* thisx, PlayState* play);
@@ -7919,6 +7920,15 @@ PlayerAnimationHeader* D_8085D1F8[] = {
     &gPlayerAnim_link_normal_take_out, // Hold up cutscene item; "this item doesn't work here"
 };
 
+// Modern Controls: first person starts where the camera points, not where Link faces.
+void ModernControls_FaceCameraDirection(PlayState* play, Player* this) {
+    Camera* camera = GET_ACTIVE_CAM(play);
+
+    this->actor.focus.rot.x = Math_Vec3f_Pitch(&camera->eye, &camera->at);
+    this->actor.focus.rot.y = Math_Vec3f_Yaw(&camera->eye, &camera->at);
+    this->actor.shape.rot.y = this->yaw = this->actor.focus.rot.y;
+}
+
 s32 Player_ActionHandler_13(Player* this, PlayState* play) {
     PlayerBottle bottleAction;
 
@@ -8079,6 +8089,7 @@ s32 Player_ActionHandler_13(Player* this, PlayState* play) {
                         Player_SetAction(play, this, Player_Action_43, 1);
                         this->av2.actionVar2 = 13;
                         func_80836D8C(this);
+                        ModernControls_FaceCameraDirection(play, this);
                         if (this->unk_AA5 == PLAYER_UNKAA5_2) {
                             play->actorCtx.flags |= ACTORCTX_FLAG_PICTO_BOX_ON;
                         }
@@ -13515,6 +13526,37 @@ void Player_Destroy(Actor* thisx, PlayState* play) {
     func_80831454(this);
 }
 
+// Modern Controls: with an item on the ready item's button (bow, hookshot, pictograph box), the left stick walks and the
+// right one aims. Not with what other buttons aim (Deku bubble, Zora fins, looking around), nor in the archery games.
+bool ModernControls_WalksWhileAiming(Player* this) {
+    return (this->actionFunc == Player_Action_43) && !(this->stateFlags1 & PLAYER_STATE1_8000000) &&
+           (((this->unk_AA5 == PLAYER_UNKAA5_3) && (this->transformation == PLAYER_FORM_HUMAN)) ||
+            (this->unk_AA5 == PLAYER_UNKAA5_2)) &&
+           ModernControls_RightStickAims();
+}
+
+// Link's own walk (speed, slopes, deep sand and snow), towards where he aims plus the stick's angle.
+void ModernControls_WalkWhileAiming(PlayState* play, Player* this) {
+    s8 aiming = this->unk_AA5;
+    f32 speedTarget;
+    s16 yawTarget;
+    f32 velX = Math_SinS(this->yaw) * this->speedXZ;
+    f32 velZ = Math_CosS(this->yaw) * this->speedXZ;
+
+    this->unk_AA5 = PLAYER_UNKAA5_0; // no stick movement is given otherwise
+    Player_CalcSpeedAndYawFromControlStick(play, this, &speedTarget, &yawTarget, SPEED_MODE_CURVED);
+    this->unk_AA5 = aiming;
+
+    yawTarget += this->actor.focus.rot.y;
+    Math_StepToF(&velX, Math_SinS(yawTarget) * speedTarget, 1.5f);
+    Math_StepToF(&velZ, Math_CosS(yawTarget) * speedTarget, 1.5f);
+    this->speedXZ = sqrtf(SQ(velX) + SQ(velZ));
+    if (this->speedXZ > 0.0f) {
+        this->yaw = Math_Atan2S(velX, velZ);
+    }
+    func_8083EA44(this, this->speedXZ / 4.5f); // footsteps
+}
+
 s32 Ship_HandleFirstPersonAiming(PlayState* play, Player* this, s32 arg2) {
     s16 var_s0;
     s32 stickX = 0;
@@ -13522,8 +13564,10 @@ s32 Ship_HandleFirstPersonAiming(PlayState* play, Player* this, s32 arg2) {
     float gyroX = 0.0f;
     float gyroY = 0.0f;
 
-    if (!(CVarGetInteger("gEnhancements.Camera.FirstPerson.MoveInFirstPerson", 0) &&
-          CVarGetInteger("gEnhancements.Camera.FirstPerson.RightStickEnabled", 0))) {
+    bool walks = ModernControls_WalksWhileAiming(this);
+
+    if (!walks && !(CVarGetInteger("gEnhancements.Camera.FirstPerson.MoveInFirstPerson", 0) &&
+                    CVarGetInteger("gEnhancements.Camera.FirstPerson.RightStickEnabled", 0))) {
         s32 leftStickX = sPlayerControlInput->rel.stick_x; // -60 to 60
         s32 leftStickY = sPlayerControlInput->rel.stick_y; // -60 to 60
 
@@ -13596,7 +13640,7 @@ s32 Ship_HandleFirstPersonAiming(PlayState* play, Player* this, s32 arg2) {
                                 (this->actionFunc == Player_Action_80) || // Riding swamp boat (non-archery)
                                 (this->actionFunc == Player_Action_81);   // Bow minigames
 
-    if (!playerMovementLocked && CVarGetInteger("gEnhancements.Camera.FirstPerson.MoveInFirstPerson", 0) &&
+    if (!walks && !playerMovementLocked && CVarGetInteger("gEnhancements.Camera.FirstPerson.MoveInFirstPerson", 0) &&
         CVarGetInteger("gEnhancements.Camera.FirstPerson.RightStickEnabled", 0)) {
         f32 movementSpeed = 8.25f; // account for form
         if (GameInteractor_Should(VB_CONSIDER_BUNNY_HOOD_EQUIPPED, this->currentMask == PLAYER_MASK_BUNNY, this)) {
@@ -16412,9 +16456,13 @@ void Player_Action_42(Player* this, PlayState* play) {
 }
 
 void Player_Action_43(Player* this, PlayState* play) {
+    bool walks = ModernControls_WalksWhileAiming(this);
+
     if (this->stateFlags1 & PLAYER_STATE1_8000000) {
         func_808475B4(this);
         func_8084748C(this, &this->speedXZ, 0.0f, this->actor.shape.rot.y);
+    } else if (walks) {
+        ModernControls_WalkWhileAiming(play, this);
     } else {
         Player_DecelerateToZero(this);
     }
@@ -16444,7 +16492,10 @@ void Player_Action_43(Player* this, PlayState* play) {
           Player_ActionHandler_Talk(this, play)))) {
         func_80839ED0(this, play);
         Audio_PlaySfx(NA_SE_SY_CAMERA_ZOOM_UP);
-    } else if ((DECR(this->av2.actionVar2) == 0) || (this->unk_AA5 != PLAYER_UNKAA5_3)) {
+    } else if ((DECR(this->av2.actionVar2) != 0) && (this->unk_AA5 == PLAYER_UNKAA5_3)) {
+        // Modern Controls: keep the camera's direction until aiming begins, instead of levelling the view
+        this->unk_AA6_rotFlags |= UNKAA6_ROT_FOCUS_X | UNKAA6_ROT_FOCUS_Y;
+    } else {
         if (func_801240DC(this)) {
             this->unk_AA6_rotFlags |= UNKAA6_ROT_FOCUS_X | UNKAA6_ROT_FOCUS_Y | UNKAA6_ROT_UPPER_X;
         } else {
@@ -16452,7 +16503,9 @@ void Player_Action_43(Player* this, PlayState* play) {
         }
     }
 
-    this->yaw = this->actor.shape.rot.y;
+    if (!walks) {
+        this->yaw = this->actor.shape.rot.y;
+    }
 }
 
 void Player_Action_Talk(Player* this, PlayState* play) {

@@ -9,7 +9,8 @@
 > **Modern Controls** is this fork's only control scheme: a modern controller layout inspired by recent Zelda
 > remakes: one ready item on ZR chosen from an item row (hold R), a mask row on D-pad Up, the ocarina
 > on D-pad Left, the Lens of Truth on D-pad Down, Tatl on D-pad Right, and button icons that match an Xbox,
-> PlayStation or Switch controller. The layout follows the kind of controller you connect. For the N64 controls, use
+> PlayStation or Switch controller. While you aim an item on ZR, the left stick moves Link and the right stick aims.
+> The layout follows the kind of controller you connect. For the N64 controls, use
 > the official port. The code lives in `mm/2s2h/Enhancements/Controls/`.
 >
 > **Download:** [latest release](https://github.com/willcrisis/2ship2harkinian/releases) (Windows, macOS, Linux).

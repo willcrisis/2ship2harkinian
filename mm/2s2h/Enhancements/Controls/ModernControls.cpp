@@ -120,6 +120,10 @@ extern "C" int ModernControls_IsOn(void) {
     return 1; // this fork's only control scheme
 }
 
+extern "C" int ModernControls_RightStickAims(void) {
+    return ModernControls_ConnectedFamily() >= 0; // a keyboard alone has no right stick, and aims with the left one
+}
+
 // ---- The ready item (C-Left; Majora's shares C-button items across forms) ----
 
 static uint8_t sPrevReadySlot = SLOT_NONE;

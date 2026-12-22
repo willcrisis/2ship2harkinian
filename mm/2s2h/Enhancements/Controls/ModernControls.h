@@ -28,6 +28,7 @@ extern "C" {
 
 struct PlayState;
 int ModernControls_IsOn(void);
+int ModernControls_RightStickAims(void); // z_player.c: so the left one is free to walk
 void ModernControlsHud_Draw(struct PlayState* play);
 int ModernControls_DpadItemBlocked(int dpadSlot);
 void ModernControls_DrawReadyItem(struct PlayState* play); // z_parameter.c
