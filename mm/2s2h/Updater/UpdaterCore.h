@@ -10,7 +10,7 @@
 
 // This fork's version, the one in its release tags (modern-controls-vX.Y.Z). Goes up with each release.
 #ifndef MODERN_CONTROLS_VERSION
-#define MODERN_CONTROLS_VERSION "0.6.0"
+#define MODERN_CONTROLS_VERSION "0.6.1"
 #endif
 
 namespace Updater {
